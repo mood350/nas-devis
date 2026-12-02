@@ -1,8 +1,10 @@
 package com.nasimmobilier.devis.documents.infrastructure;
 
 import com.nasimmobilier.devis.quotes.application.QuoteService.CompanyInfo;
-import com.nasimmobilier.devis.quotes.application.QuoteService.LineResponse;
 import com.nasimmobilier.devis.quotes.application.QuoteService.QuoteResponse;
+import com.nasimmobilier.devis.quotes.application.QuoteService.RecapLine;
+import com.nasimmobilier.devis.quotes.application.QuoteService.RowResponse;
+import com.nasimmobilier.devis.quotes.application.QuoteService.TradeResponse;
 import com.nasimmobilier.devis.quotes.application.QuoteService.TaxResponse;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.util.Units;
@@ -16,7 +18,6 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
-import java.util.stream.Stream;
 
 /** Quote -> DOCX editable dans Word (vrais tableaux, en-tete de tableau repete). Derive du snapshot du devis. */
 @Component
@@ -30,17 +31,29 @@ public class DocxQuoteRenderer {
     public byte[] render(QuoteResponse q) {
         try (XWPFDocument doc = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             header(doc, q.company());
-            paragraph(doc, "DEVIS " + q.number(), true, 16);
+            paragraph(doc, "FACTURE PROFORMA " + q.number(), true, 16);
             paragraph(doc, "Établi le " + q.issueDate().format(DATE) + " - valable jusqu'au " + q.validUntil().format(DATE)
                     + " (" + q.validityDays() + " jours)", false, 10);
-            paragraph(doc, "Client : " + q.clientName() + (q.clientAddress() == null ? "" : " - " + q.clientAddress()), false, 11);
+            paragraph(doc, "Doit : " + q.clientName() + (q.clientAddress() == null ? "" : " - " + q.clientAddress()), false, 11);
             paragraph(doc, "Chantier : " + q.siteLocation(), false, 11);
-            paragraph(doc, "Objet : " + q.projectTitle(), true, 11);
+            paragraph(doc, "", false, 6);
+            XWPFParagraph title = doc.createParagraph();
+            title.setAlignment(ParagraphAlignment.CENTER);
+            run(title, "FACTURE PROFORMA QUANTITATIVE ET ESTIMATIVE - " + q.projectTitle().toUpperCase(Locale.ROOT), true, 12);
             lines(doc, q);
             paragraph(doc, "", false, 6);
             totals(doc, q);
+            paragraph(doc, "Arrêtée la présente facture proforma à la somme de : " + q.totalInWords() + " francs CFA.", false, 10);
+            recap(doc, q);
+            if (!q.company().payment().isBlank()) {
+                paragraph(doc, "", false, 6);
+                paragraph(doc, "Conditions de règlement", true, 10);
+                for (String l : q.company().payment().split("\n")) paragraph(doc, l, false, 10);
+            }
             paragraph(doc, "", false, 14);
             signatures(doc, q.company());
+            paragraph(doc, "Facture proforma établie à titre d'estimation : elle n'est pas contractuelle et ne vaut pas facture définitive.", false, 8);
+            paragraph(doc, q.company().contactLine(), false, 8);
             if (q.containsDemoPrices()) paragraph(doc, "DOCUMENT DE DÉMONSTRATION - prix fictifs, sans valeur commerciale.", true, 10);
             doc.write(out);
             return out.toByteArray();
@@ -55,42 +68,71 @@ public class DocxQuoteRenderer {
         var logoBytes = logo.bytes();
         if (logoBytes.isPresent())
             t.getRow(0).getCell(0).getParagraphs().get(0).createRun()
-                    .addPicture(new ByteArrayInputStream(logoBytes.get()), Document.PICTURE_TYPE_PNG, "logo.png", Units.toEMU(60), Units.toEMU(60));
-        XWPFTableCell cell = t.getRow(0).getCell(1);
-        run(cell.getParagraphs().get(0), c.name(), true, 18);
-        Stream.of(c.tagline(), c.address(), c.phone().isEmpty() ? "" : "Tél : " + c.phone(), c.email(),
-                        c.nif().isEmpty() ? "" : "NIF : " + c.nif())
-                .filter(s -> !s.isBlank()).forEach(s -> run(cell.addParagraph(), s, false, 9));
+                    .addPicture(new ByteArrayInputStream(logoBytes.get()), Document.PICTURE_TYPE_PNG, "logo.png", Units.toEMU(150), Units.toEMU(36));
+        if (logoBytes.isEmpty()) run(t.getRow(0).getCell(0).getParagraphs().get(0), c.name(), true, 18); // sans logo : le nom, a defaut
     }
 
     private void lines(XWPFDocument doc, QuoteResponse q) {
         XWPFTable t = doc.createTable(1, 6);
-        String[] head = {"N°", "Désignation", "Unité", "Quantité", "P.U. (FCFA)", "Total HT (FCFA)"};
+        String[] head = {"N°", "Désignation", "Unité", "Quantité", "P.U. (FCFA)", "Total F CFA"};
         XWPFTableRow header = t.getRow(0);
         header.setRepeatHeader(true);
         for (int i = 0; i < head.length; i++) setCell(header.getCell(i), head[i], true);
-        for (LineResponse l : q.lines()) {
-            XWPFTableRow row = t.createRow();
-            setCell(row.getCell(0), String.valueOf(l.order()), false);
-            setCell(row.getCell(1), l.designation(), false);
-            setCell(row.getCell(2), l.unit(), false);
-            setCell(row.getCell(3), num(l.quantity(), 3), false);
-            setCell(row.getCell(4), num(l.unitPrice(), 2), false);
-            setCell(row.getCell(5), num(l.lineTotal(), 2), false);
+        for (TradeResponse trade : q.trades()) {
+            if (!trade.title().isEmpty()) { // bandeau du corps de metier
+                XWPFTableRow band = t.createRow();
+                setCell(band.getCell(0), trade.numeral() + ".", true);
+                setCell(band.getCell(1), trade.title().toUpperCase(Locale.ROOT), true);
+                for (int i = 0; i < 6; i++) band.getCell(i).setColor("F1E4D3");
+            }
+            for (RowResponse r : trade.rows()) {
+                XWPFTableRow row = t.createRow();
+                boolean item = "ITEM".equals(r.kind());
+                boolean strong = "SUBTOTAL".equals(r.kind()) || "BLOCK_TITLE".equals(r.kind());
+                setCell(row.getCell(0), r.number(), false);
+                setCell(row.getCell(1), r.label(), strong);
+                setCell(row.getCell(2), item ? r.unit() : "", false);
+                setCell(row.getCell(3), item ? qty(r.quantity()) : "", false);
+                setCell(row.getCell(4), item ? num(r.unitPrice(), 2) : "", false);
+                setCell(row.getCell(5), r.total() == null ? "" : num(r.total(), 2), strong);
+                if (strong) for (int i = 0; i < 6; i++) row.getCell(i).setColor("DCEEFA");
+            }
         }
     }
 
+    /** Recapitulatif par corps de metier (modele Excel) ; absent d'un devis sans decoupage. */
+    private void recap(XWPFDocument doc, QuoteResponse q) {
+        if (q.recap().isEmpty()) return;
+        paragraph(doc, "", false, 6);
+        paragraph(doc, "RÉCAPITULATIF", true, 11);
+        XWPFTable t = doc.createTable(1, 3);
+        String[] head = {"N°", "Corps de métier", "Total F CFA"};
+        for (int i = 0; i < head.length; i++) setCell(t.getRow(0).getCell(i), head[i], true);
+        for (RecapLine r : q.recap()) {
+            XWPFTableRow row = t.createRow();
+            setCell(row.getCell(0), String.valueOf(r.number()), false);
+            setCell(row.getCell(1), r.title(), false);
+            setCell(row.getCell(2), num(r.total(), 2), false);
+        }
+        XWPFTableRow total = t.createRow();
+        setCell(total.getCell(1), "TOTAL", true);
+        setCell(total.getCell(2), num(q.recap().stream().map(RecapLine::total).reduce(BigDecimal.ZERO, BigDecimal::add), 2), true);
+    }
+
     private void totals(XWPFDocument doc, QuoteResponse q) {
-        paragraph(doc, "Sous-total HT : " + num(q.subtotal(), 2) + " FCFA", false, 11);
+        paragraph(doc, (q.trades().stream().anyMatch(t -> !t.title().isEmpty()) ? "SOUS-TOTAL GÉNÉRAL" : "Sous-total") + (q.showTaxes() ? " HT" : "") + " : " + num(q.subtotal(), 2) + " FCFA", true, 11);
         if (q.discountAmount().signum() > 0)
             paragraph(doc, "Remise (" + q.discountPercent() + " %) : -" + num(q.discountAmount(), 2) + " FCFA", false, 11);
         if (q.transportCost().signum() > 0)
-            paragraph(doc, "Frais de transport HT : " + num(q.transportCost(), 2) + " FCFA", false, 11);
-        paragraph(doc, "Total net HT : " + num(q.netHt(), 2) + " FCFA", true, 11);
-        if (q.taxes().isEmpty()) paragraph(doc, "Aucune taxe appliquée.", false, 11);
+            paragraph(doc, (q.showTaxes() ? "Frais de transport HT : " : "Frais de transport : ") + num(q.transportCost(), 2) + " FCFA", false, 11);
+        if (q.feesAmount().signum() > 0)
+            paragraph(doc, "Honoraires suivi de chantier (" + q.feesPercent().stripTrailingZeros().toPlainString() + " %) : " + num(q.feesAmount(), 2) + " FCFA", false, 11);
+        if (q.discountAmount().signum() > 0 || q.transportCost().signum() > 0 || !q.taxes().isEmpty())
+            paragraph(doc, (q.showTaxes() ? "Total net HT : " : "Total net : ") + num(q.netHt(), 2) + " FCFA", true, 11);
+        if (q.showTaxes() && q.taxes().isEmpty()) paragraph(doc, "Aucune taxe appliquée.", false, 11);
         for (TaxResponse t : q.taxes())
             paragraph(doc, t.label() + " (" + t.rate() + " %) sur " + num(t.base(), 2) + " : " + num(t.amount(), 2) + " FCFA", false, 11);
-        paragraph(doc, "TOTAL GÉNÉRAL TTC : " + num(q.totalTtc(), 2) + " FCFA", true, 13);
+        paragraph(doc, (q.showTaxes() ? "TOTAL GÉNÉRAL TTC : " : "TOTAL GÉNÉRAL : ") + num(q.totalTtc(), 2) + " FCFA", true, 13);
     }
 
     private void signatures(XWPFDocument doc, CompanyInfo c) {
@@ -131,6 +173,11 @@ public class DocxQuoteRenderer {
 
     private static void paragraph(XWPFDocument doc, String text, boolean bold, int size) {
         run(doc.createParagraph(), text, bold, size);
+    }
+
+    /** Quantite sans zeros inutiles : 4 et non 4,000. */
+    private static String qty(BigDecimal v) {
+        return v == null ? "" : v.stripTrailingZeros().toPlainString().replace('.', ',');
     }
 
     private static String num(BigDecimal v, int decimals) {

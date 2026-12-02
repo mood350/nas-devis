@@ -53,6 +53,16 @@ public class UnitService {
                 pq.pageable(Set.of("id", "code", "name"), Sort.by("code"))), this::toResponse);
     }
 
+    /** Unite existante (casse ignoree) ou creee a la volee : l'utilisateur tape l'unite librement dans un devis. */
+    public MeasureUnit findOrCreate(String code) {
+        return repository.findFirstByCodeIgnoreCase(code.trim()).orElseGet(() -> {
+            MeasureUnit u = new MeasureUnit();
+            u.setCode(code.trim());
+            u.setName(code.trim());
+            return repository.saveAndFlush(u);
+        });
+    }
+
     public MeasureUnit find(Long id) {
         return repository.findById(id).orElseThrow(() -> new NotFoundException("Unite", id));
     }

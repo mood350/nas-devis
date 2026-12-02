@@ -48,6 +48,7 @@ public final class PricingEngine {
     }
 
     private static final class Group {
+        String code;
         String label;
         BigDecimal rate;
         BigDecimal lines = BigDecimal.ZERO;
@@ -76,16 +77,18 @@ public final class PricingEngine {
             if (!e.getKey().isEmpty()) {
                 BigDecimal tax = percent(base, g.rate);
                 taxTotal = taxTotal.add(tax);
-                breakdown.add(new TaxBreakdown(e.getKey(), g.label, g.rate, base, tax));
+                breakdown.add(new TaxBreakdown(g.code, g.label, g.rate, base, tax));
             }
         }
         return new Totals(checked(subtotal), discount, transport, checked(net), breakdown, checked(taxTotal), checked(net.add(taxTotal)));
     }
 
     private static Group group(Map<String, Group> groups, Taxed t) {
-        String key = t == null || t.taxCode() == null ? "" : t.taxCode();
+        // le taux fait partie de la cle : deux taux figes differents sous un meme code ne s'ecrasent jamais
+        String key = t == null || t.taxCode() == null ? "" : t.taxCode() + "|" + t.taxRate().stripTrailingZeros().toPlainString();
         Group g = groups.computeIfAbsent(key, k -> new Group());
         if (!key.isEmpty()) {
+            g.code = t.taxCode();
             g.label = t.taxLabel();
             g.rate = t.taxRate();
         }
