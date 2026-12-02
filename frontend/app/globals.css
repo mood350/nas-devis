@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* Couleurs de NAS-SARRA Immobilier (nassarraimmobilier.com) : bleu #004274, #00AEFF, #86C4EB ; or #C29765 */
+  --color-brand-50: #eef7fd;
+  --color-brand-100: #d9eefa;
+  --color-brand-200: #b7dff5;
+  --color-brand-300: #86c4eb;
+  --color-brand-400: #3fa7e0;
+  --color-brand-500: #0f8fd8;
+  --color-brand-600: #0a74b8;
+  --color-brand-700: #075a93;
+  --color-brand-800: #004274;
+  --color-brand-900: #00315a;
+  --color-brand-950: #00213d;
+  --color-gold: #c29765;
+  --font-sans: var(--font-raleway), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+
+/* Theme clair uniquement. */
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: #f4f7fa;
+  color: #1c1917;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Survol des lignes de tableau, sans toucher a chaque page */
+tbody tr {
+  transition: background-color 0.12s;
+}
+tbody tr:hover {
+  background-color: #eef7fd;
+}
+
+::selection {
+  background: #b7dff5;
+}
+
+input::placeholder {
+  color: #a8a29e;
+}

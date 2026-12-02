@@ -1,0 +1,131 @@
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public body: { detail?: string; code?: string; errors?: Record<string, string> } | null,
+  ) {
+    super(body?.detail ?? `Erreur ${status}`);
+  }
+}
+
+/** Appelle l'API (proxy /api -> Spring Boot). Leve ApiError pour tout statut non 2xx. */
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method: init.method ?? (init.body !== undefined ? "POST" : "GET"),
+    headers: init.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+  });
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { detail: text.slice(0, 200) };
+  }
+  if (!res.ok) throw new ApiError(res.status, data as ApiError["body"]);
+  return data as T;
+}
+
+export function errorMessage(e: unknown): string {
+  if (e instanceof ApiError) {
+    const fields = e.body?.errors ? " — " + Object.entries(e.body.errors).map(([k, v]) => `${k}: ${v}`).join(" ; ") : "";
+    const code = e.body?.code ? ` [${e.body.code}]` : "";
+    return `${e.status}${code} ${e.message}${fields}`;
+  }
+  return e instanceof Error ? e.message : String(e);
+}
+
+/** ?a=1&b=2 sans les valeurs vides. */
+export function qs(params: Record<string, string | number | undefined | null>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+export const money = (n: number | null | undefined) =>
+  n == null ? "" : new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+
+export const fmtDate = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("fr-FR") : "");
+export const fmtDateTime = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "");
+
+export type Page<T> = { content: T[]; page: number; size: number; totalElements: number; totalPages: number };
+export type Row = Record<string, unknown>;
+
+export type ProspectHit = {
+  id: number;
+  source: string;
+  url: string;
+  title: string;
+  price: number | null;
+  offer: "LOCATION" | "VENTE" | null;
+  category: string;
+  location: string | null;
+  matchedPlace: string | null;
+  distanceKm: number;
+  imageUrl: string | null;
+  scrapedAt: string;
+};
+export type ProspectResult = {
+  centerLat: number;
+  centerLng: number;
+  centerLabel: string;
+  scanned: number;
+  added: number;
+  unlocated: number;
+  errors: string[];
+  hits: ProspectHit[];
+};
+
+export type Quote = {
+  id: number;
+  version: number;
+  number: string;
+  status: "DRAFT" | "ISSUED";
+  company: { name: string; tagline: string; address: string; phone: string; email: string; nif: string; rccm: string; payment: string };
+  clientName: string;
+  clientAddress: string | null;
+  projectTitle: string;
+  siteLocation: string;
+  issueDate: string;
+  validUntil: string;
+  validityDays: number;
+  discountPercent: number;
+  subtotal: number;
+  discountAmount: number;
+  transportCost: number;
+  feesPercent: number;
+  feesAmount: number;
+  netHt: number;
+  taxes: { code: string; label: string; rate: number; base: number; amount: number }[];
+  taxTotal: number;
+  totalTtc: number;
+  totalInWords: string;
+  showTaxes: boolean;
+  containsDemoPrices: boolean;
+  lines: {
+    id: number;
+    order: number;
+    materialId: number | null;
+    designation: string;
+    unit: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+    taxCode: string | null;
+    priceSource: string;
+    priceConfidence: string | null;
+    priceBasis: string | null;
+    demoPrice: boolean;
+    section: string | null;
+    block: string | null;
+    kind: "ITEM" | "TRANSPORT" | "LABOUR";
+  }[];
+  trades: {
+    numeral: string;
+    title: string;
+    subtotal: number;
+    rows: { lineId: number | null; number: string; kind: string; label: string; unit: string | null; quantity: number | null; unitPrice: number | null; total: number | null }[];
+  }[];
+  recap: { number: number; title: string; total: number }[];
+  history: { from: string | null; to: string; at: string }[];
+};
