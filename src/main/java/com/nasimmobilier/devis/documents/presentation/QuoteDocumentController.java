@@ -2,6 +2,7 @@ package com.nasimmobilier.devis.documents.presentation;
 
 import com.nasimmobilier.devis.documents.infrastructure.DocxQuoteRenderer;
 import com.nasimmobilier.devis.documents.infrastructure.PdfQuoteRenderer;
+import com.nasimmobilier.devis.documents.infrastructure.XlsxQuoteRenderer;
 import com.nasimmobilier.devis.quotes.application.QuoteService;
 import com.nasimmobilier.devis.quotes.application.QuoteService.QuoteResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,17 +21,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/quotes/{id}")
 @RequiredArgsConstructor
-@Tag(name = "Documents", description = "Export des devis en PDF et DOCX")
+@Tag(name = "Documents", description = "Export des devis en PDF, DOCX et XLSX")
 public class QuoteDocumentController {
 
     private static final MediaType DOCX = MediaType.parseMediaType(
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+
+    private static final MediaType XLSX = MediaType.parseMediaType(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
     // Volontairement sans @Transactional : QuoteService.get lit le devis dans sa propre transaction read-only,
     // puis le rendu lourd s'execute sans connexion SQL ouverte.
     private final QuoteService quotes;
     private final PdfQuoteRenderer pdfRenderer;
     private final DocxQuoteRenderer docxRenderer;
+    private final XlsxQuoteRenderer xlsxRenderer;
 
     @GetMapping(value = "/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @Operation(summary = "Exporter le devis en PDF (A4)")
@@ -48,6 +53,15 @@ public class QuoteDocumentController {
     public ResponseEntity<byte[]> docx(@PathVariable Long id) {
         QuoteResponse q = quotes.get(id);
         return file(docxRenderer.render(q), DOCX, name(q, "docx"));
+    }
+
+    @GetMapping(value = "/xlsx", produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    @Operation(summary = "Exporter le devis en Excel (formules vivantes)")
+    @ApiResponse(responseCode = "200", description = "Fichier Excel")
+    @ApiResponse(responseCode = "404", description = "Devis introuvable")
+    public ResponseEntity<byte[]> xlsx(@PathVariable Long id) {
+        QuoteResponse q = quotes.get(id);
+        return file(xlsxRenderer.render(q), XLSX, name(q, "xlsx"));
     }
 
     private static String name(QuoteResponse q, String ext) {

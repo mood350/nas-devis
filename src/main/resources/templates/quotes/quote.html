@@ -2,30 +2,43 @@
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org" lang="fr">
 <head>
     <meta charset="UTF-8" />
-    <title th:text="'Devis ' + ${quote.number}">Devis</title>
+    <title th:text="'Facture proforma ' + ${quote.number}">Facture proforma</title>
     <style>
         @page {
             size: A4;
             margin: 16mm 14mm 22mm 14mm;
+            @bottom-center { content: element(pagefoot); }
             @bottom-right { content: "Page " counter(page) " / " counter(pages); font-size: 8pt; color: #777; }
         }
         body { font-family: sans-serif; font-size: 9.5pt; color: #222; }
-        .header { border-bottom: 3px solid #b45309; padding-bottom: 8px; margin-bottom: 12px; }
-        .company { font-size: 17pt; font-weight: bold; color: #b45309; }
+        .header { border-bottom: 3px solid #004274; padding-bottom: 8px; margin-bottom: 12px; }
+        .company { font-size: 17pt; font-weight: bold; color: #004274; }
         .muted { color: #666; font-size: 8.5pt; }
         .title { text-align: right; }
-        .title h1 { font-size: 20pt; margin: 0; }
+        .title h1 { font-size: 16pt; margin: 0; white-space: nowrap; }
+        .watermark { position: fixed; top: 105mm; left: 28mm; width: 125mm; z-index: -1; }
         table { width: 100%; border-collapse: collapse; }
         .meta td { vertical-align: top; width: 50%; padding: 2px 0; }
         .box { border: 1px solid #ccc; padding: 6px 8px; margin: 10px 0; }
         .lines thead { display: table-header-group; }
         .lines tr { page-break-inside: avoid; }
-        .lines th { background: #b45309; color: #fff; padding: 5px; text-align: left; font-size: 8.5pt; }
-        .lines td { padding: 4px 5px; border-bottom: 1px solid #ddd; vertical-align: top; }
+        .lines th { background: #004274; color: #fff; padding: 5px; text-align: left; font-size: 8.5pt; }
+        .lines td { padding: 4px 5px; border: 1px solid #ccc; vertical-align: top; }
+        .lines .trade td { background: #f1e4d3; font-weight: bold; text-align: center; font-size: 10pt; }
+        .lines .BLOCK_TITLE td, .lines .SUBTOTAL td { background: #dceefa; font-weight: bold; }
+        .lines .PURCHASES td { font-style: italic; }
+        .c { text-align: center; }
+        .lines td.r, .lines td.c, .lines th.r, .lines th.c { white-space: nowrap; }
+        .doc-title { border: 1px solid #004274; padding: 6px 8px; margin: 10px 0; text-align: center; font-weight: bold; font-size: 10.5pt; color: #004274; }
+        .recap { width: 70%; margin: 6px 0 0 0; page-break-inside: avoid; }
+        .recap th { background: #004274; color: #fff; padding: 4px 6px; text-align: left; font-size: 8.5pt; }
+        .recap td { padding: 3px 6px; border: 1px solid #ccc; }
+        .pagefoot { position: running(pagefoot); font-size: 7pt; color: #666; text-align: center; width: 125mm; }
+        .words { margin: 10px 0; font-style: italic; }
         .r { text-align: right; }
         .totals { width: 58%; margin-left: 42%; margin-top: 10px; page-break-inside: avoid; }
         .totals td { padding: 3px 6px; }
-        .grand td { background: #fef3c7; font-weight: bold; font-size: 11.5pt; border-top: 2px solid #b45309; }
+        .grand td { background: #dceefa; font-weight: bold; font-size: 11.5pt; border-top: 2px solid #004274; }
         .sign { margin-top: 24px; page-break-inside: avoid; }
         .sign td { width: 50%; height: 80px; vertical-align: top; border: 1px solid #bbb; padding: 6px; }
         .footer { margin-top: 14px; font-size: 8.5pt; color: #555; }
@@ -33,22 +46,16 @@
     </style>
 </head>
 <body>
+<img class="watermark" th:if="${watermark != null}" th:src="${watermark}" alt="" />
 <div class="header">
     <table>
         <tr>
-            <td style="width: 70px;" th:if="${logo != null}"><img th:src="${logo}" alt="Logo" style="width: 60px; height: 60px;" /></td>
-            <td>
-                <div class="company" th:text="${quote.company.name}">NASIM IMMOBILIER</div>
-                <div class="muted" th:text="${quote.company.tagline}">BTP</div>
-                <div class="muted" th:text="${quote.company.address}">Lomé, Togo</div>
-                <div class="muted" th:if="${!#strings.isEmpty(quote.company.phone)}" th:text="'Tél : ' + ${quote.company.phone}"></div>
-                <div class="muted" th:if="${!#strings.isEmpty(quote.company.email)}" th:text="${quote.company.email}"></div>
-                <div class="muted" th:if="${!#strings.isEmpty(quote.company.nif)}" th:text="'NIF : ' + ${quote.company.nif}"></div>
-            </td>
+            <td style="width: 170px;" th:if="${logo != null}"><img th:src="${logo}" alt="Logo" style="width: 150px; height: 36px;" /></td>
+            <td th:if="${logo == null}" class="company" th:text="${quote.company.name}">NAS-SARRA Immobilier</td>
+            <td th:if="${logo != null}"></td>
             <td class="title">
-                <h1>DEVIS</h1>
+                <h1>FACTURE PROFORMA</h1>
                 <div th:text="${quote.number}">DEV-2026-000001</div>
-                <div class="muted" th:text="'Statut : ' + ${quote.status}">DRAFT</div>
             </td>
         </tr>
     </table>
@@ -58,7 +65,7 @@
 
 <table class="meta">
     <tr>
-        <td><b>Client</b><br /><span th:text="${quote.clientName}">Client</span><br />
+        <td><b>Doit</b><br /><span th:text="${quote.clientName}">Client</span><br />
             <span th:text="${quote.clientAddress}"></span><br />
             <b>Chantier</b> : <span th:text="${quote.siteLocation}">Lomé</span></td>
         <td class="r">Établi le : <span th:text="${#temporals.format(quote.issueDate, 'dd/MM/yyyy')}">01/01/2026</span><br />
@@ -67,42 +74,69 @@
     </tr>
 </table>
 
-<div class="box"><b>Objet :</b> <span th:text="${quote.projectTitle}">Projet</span></div>
+<div class="doc-title">FACTURE PROFORMA QUANTITATIVE ET ESTIMATIVE - <span th:text="${#strings.toUpperCase(quote.projectTitle)}">PROJET</span></div>
 
 <table class="lines">
     <thead>
     <tr>
-        <th>N°</th><th>Désignation</th><th>Unité</th>
-        <th class="r">Quantité</th><th class="r">P.U. (FCFA)</th><th class="r">Total HT (FCFA)</th>
+        <th style="width: 7%;">N°</th><th>Désignation</th><th class="c" style="width: 11%;">Unité</th>
+        <th class="c" style="width: 9%;">Quantité</th><th class="r" style="width: 14%;">P.U. (FCFA)</th><th class="r" style="width: 16%;">Total F CFA</th>
     </tr>
     </thead>
     <tbody>
-    <tr th:each="l : ${quote.lines}">
-        <td th:text="${l.order}">1</td>
-        <td th:text="${l.designation}">Ciment</td>
-        <td th:text="${l.unit}">sac</td>
-        <td class="r" th:text="${#numbers.formatDecimal(l.quantity, 1, 'WHITESPACE', 3, 'COMMA')}">10,000</td>
-        <td class="r" th:text="${#numbers.formatDecimal(l.unitPrice, 1, 'WHITESPACE', 2, 'COMMA')}">6 500</td>
-        <td class="r" th:text="${#numbers.formatDecimal(l.lineTotal, 1, 'WHITESPACE', 2, 'COMMA')}">65 000</td>
-    </tr>
+    <th:block th:each="t : ${quote.trades}">
+        <tr class="trade" th:if="${!#strings.isEmpty(t.title)}">
+            <td th:text="${t.numeral} + '.'">I.</td>
+            <td colspan="5" th:text="${#strings.toUpperCase(t.title)}">MENUISERIE</td>
+        </tr>
+        <tr th:each="r : ${t.rows}" th:class="${r.kind}">
+            <td th:text="${r.number}">1.1</td>
+            <td th:text="${r.label}">Ciment</td>
+            <td class="c" th:text="${r.unit}">sac</td>
+            <td class="c" th:text="${r.quantity == null ? '' : #strings.replace(r.quantity.stripTrailingZeros().toPlainString(), '.', ',')}">10</td>
+            <td class="r" th:text="${r.unitPrice == null ? '' : #numbers.formatDecimal(r.unitPrice, 1, 'WHITESPACE', 2, 'COMMA')}">6 500</td>
+            <td class="r" th:text="${r.total == null ? '' : #numbers.formatDecimal(r.total, 1, 'WHITESPACE', 2, 'COMMA')}">65 000</td>
+        </tr>
+    </th:block>
     </tbody>
 </table>
 
 <table class="totals">
-    <tr><td>Sous-total HT</td><td class="r" th:text="${#numbers.formatDecimal(quote.subtotal, 1, 'WHITESPACE', 2, 'COMMA')}">0</td></tr>
+    <tr><td><b th:text="${(quote.recap.isEmpty() ? 'Sous-total' : 'SOUS-TOTAL GÉNÉRAL') + (quote.showTaxes ? ' HT' : '')}">Sous-total HT</b></td><td class="r" th:text="${#numbers.formatDecimal(quote.subtotal, 1, 'WHITESPACE', 2, 'COMMA')}">0</td></tr>
     <tr th:if="${quote.discountAmount.signum() > 0}"><td th:text="'Remise (' + ${quote.discountPercent} + ' %)'">Remise</td><td class="r" th:text="'-' + ${#numbers.formatDecimal(quote.discountAmount, 1, 'WHITESPACE', 2, 'COMMA')}">0</td></tr>
-    <tr th:if="${quote.transportCost.signum() > 0}"><td>Frais de transport HT</td><td class="r" th:text="${#numbers.formatDecimal(quote.transportCost, 1, 'WHITESPACE', 2, 'COMMA')}">0</td></tr>
-    <tr><td><b>Total net HT</b></td><td class="r"><b th:text="${#numbers.formatDecimal(quote.netHt, 1, 'WHITESPACE', 2, 'COMMA')}">0</b></td></tr>
+    <tr th:if="${quote.transportCost.signum() > 0}"><td th:text="${quote.showTaxes ? 'Frais de transport HT' : 'Frais de transport'}">Frais de transport</td><td class="r" th:text="${#numbers.formatDecimal(quote.transportCost, 1, 'WHITESPACE', 2, 'COMMA')}">0</td></tr>
+    <tr th:if="${quote.feesAmount.signum() > 0}"><td th:text="'Honoraires suivi de chantier (' + ${quote.feesPercent.stripTrailingZeros().toPlainString()} + ' %)'">Honoraires</td><td class="r" th:text="${#numbers.formatDecimal(quote.feesAmount, 1, 'WHITESPACE', 2, 'COMMA')}">0</td></tr>
+    <tr th:if="${quote.discountAmount.signum() > 0 or quote.transportCost.signum() > 0 or !quote.taxes.isEmpty()}"><td><b th:text="${quote.showTaxes ? 'Total net HT' : 'Total net'}">Total net</b></td><td class="r"><b th:text="${#numbers.formatDecimal(quote.netHt, 1, 'WHITESPACE', 2, 'COMMA')}">0</b></td></tr>
     <tr th:each="t : ${quote.taxes}"><td th:text="${t.label} + ' (' + ${t.rate} + ' %) sur ' + ${#numbers.formatDecimal(t.base, 1, 'WHITESPACE', 2, 'COMMA')}">Taxe</td><td class="r" th:text="${#numbers.formatDecimal(t.amount, 1, 'WHITESPACE', 2, 'COMMA')}">0</td></tr>
-    <tr th:if="${quote.taxes.isEmpty()}"><td class="muted">Aucune taxe appliquée</td><td></td></tr>
-    <tr class="grand"><td>TOTAL GÉNÉRAL TTC</td><td class="r" th:text="${#numbers.formatDecimal(quote.totalTtc, 1, 'WHITESPACE', 2, 'COMMA')} + ' FCFA'">0 FCFA</td></tr>
+    <tr th:if="${quote.showTaxes and quote.taxes.isEmpty()}"><td class="muted">Aucune taxe appliquée</td><td></td></tr>
+    <tr class="grand"><td th:text="${quote.showTaxes ? 'TOTAL GÉNÉRAL TTC' : 'TOTAL GÉNÉRAL'}">TOTAL GÉNÉRAL TTC</td><td class="r" th:text="${#numbers.formatDecimal(quote.totalTtc, 1, 'WHITESPACE', 2, 'COMMA')} + ' FCFA'">0 FCFA</td></tr>
 </table>
+
+<div class="words">Arrêtée la présente facture proforma à la somme de : <b th:text="${quote.totalInWords} + ' francs CFA'">zéro</b>.</div>
+
+<div th:if="${!quote.recap.isEmpty()}" style="margin-top: 14px; page-break-inside: avoid;">
+    <b>RÉCAPITULATIF</b>
+    <table class="recap">
+        <thead><tr><th>N°</th><th>Corps de métier</th><th class="r">Total F CFA</th></tr></thead>
+        <tbody>
+        <tr th:each="r : ${quote.recap}">
+            <td th:text="${r.number}">1</td><td th:text="${r.title}">Menuiserie</td>
+            <td class="r" th:text="${#numbers.formatDecimal(r.total, 1, 'WHITESPACE', 2, 'COMMA')}">0</td>
+        </tr>
+        <tr><td></td><td><b>TOTAL</b></td><td class="r"><b th:text="${#numbers.formatDecimal(#aggregates.sum(quote.recap.![total]), 1, 'WHITESPACE', 2, 'COMMA')}">0</b></td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="box" th:if="${!#strings.isEmpty(quote.company.payment)}" style="white-space: pre-line;"><b>Conditions de règlement</b>
+<span th:text="${quote.company.payment}"></span></div>
 
 <table class="sign">
     <tr><td>Bon pour accord - le client<br /><span class="muted">Date, signature</span></td>
         <td><span th:text="${quote.company.name}">Entreprise</span><br /><span class="muted">Cachet et signature</span></td></tr>
 </table>
 
-<div class="footer">Prix figés à la date d'établissement du devis. Montants en francs CFA (XOF).</div>
+<div class="footer">Facture proforma établie à titre d'estimation : elle n'est pas contractuelle et ne vaut pas facture définitive. Prix figés à la date d'établissement. Montants en francs CFA (XOF).</div>
+<div class="pagefoot" th:text="${quote.company.contactLine()}">Lomé, Togo</div>
 </body>
 </html>

@@ -7,6 +7,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
 @Entity
 @Table(name = "materials")
 @Getter @Setter @NoArgsConstructor
@@ -24,6 +27,21 @@ public class Material {
     private MeasureUnit unit;
     /** Caracteristiques commerciales (norme, diametre, dimensions...) : comparees aux observations de prix. */
     private String characteristics;
+    /** Vrai : sans caracteristiques renseignees, aucun prix n'est calcule (variantes non distinguables). */
+    @Column(nullable = false)
+    private boolean characteristicsRequired;
     @Column(nullable = false)
     private boolean active = true;
+    /** Prix courant saisi par l'utilisateur ; nul = prix issu des observations validees. */
+    @Column(precision = 15, scale = 2)
+    private BigDecimal unitPrice;
+    private LocalDate priceUpdatedOn;
+
+    /** Date de mise a jour inchangee si le prix n'a pas change. */
+    public void changeUnitPrice(BigDecimal price) {
+        if (price != null && (unitPrice == null || unitPrice.compareTo(price) != 0)) {
+            unitPrice = price;
+            priceUpdatedOn = LocalDate.now();
+        }
+    }
 }

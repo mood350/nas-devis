@@ -81,4 +81,34 @@ class PricingEngineTest {
         var t = PricingEngine.totals(List.of(taxed("100.00", "A", "10")), BigDecimal.ZERO, d("50"), null);
         assertEquals(d("160.00"), t.totalTtc());                 // 100 + 10 + 50
     }
+
+    @Test
+    void sameCodeWithDifferentFrozenRatesNeverOverwriteEachOther() {
+        // lignes figees a des dates differentes : meme code, taux historiques differents
+        var t = PricingEngine.totals(List.of(taxed("100.00", "TVA", "18"), taxed("200.00", "TVA", "10")), BigDecimal.ZERO, BigDecimal.ZERO, null);
+        assertEquals(2, t.taxes().size());
+        assertEquals(d("18.00"), t.taxes().get(0).amount());
+        assertEquals(d("20.00"), t.taxes().get(1).amount());
+        assertEquals(d("38.00"), t.taxTotal());
+        assertEquals(d("338.00"), t.totalTtc());
+        // 18 et 18.00 sont le meme taux : un seul groupe
+        assertEquals(1, PricingEngine.totals(List.of(taxed("100.00", "TVA", "18"), taxed("50.00", "TVA", "18.00")),
+                BigDecimal.ZERO, BigDecimal.ZERO, null).taxes().size());
+    }
+
+    /**
+     * Politique d'arrondi (voir README) : chaque montant derive (ligne, remise, taxe) est arrondi HALF_UP a 2 decimales,
+     * les sommes sont exactes. Aucun arrondi a l'unite de paiement XOF n'est applique (decision comptable en attente).
+     */
+    @Test
+    void fractionalValuesRoundOncePerDerivedAmount() {
+        assertEquals(d("4114.79"), PricingEngine.lineTotal(d("3.333"), d("1234.56")));   // 4114.78848
+        assertEquals(d("0.01"), PricingEngine.lineTotal(d("0.001"), d("5.00")));          // 0.005 -> HALF_UP
+        var t = PricingEngine.totals(List.of(taxed("10.05", "A", "18"), taxed("10.05", "A", "18")), d("7.5"), BigDecimal.ZERO, null);
+        // remise = 20.10 x 7.5 % = 1.5075 -> 1.51 ; base = 18.59 ; taxe = 3.3462 -> 3.35
+        assertEquals(d("1.51"), t.discount());
+        assertEquals(d("18.59"), t.netHt());
+        assertEquals(d("3.35"), t.taxTotal());
+        assertEquals(d("21.94"), t.totalTtc());
+    }
 }

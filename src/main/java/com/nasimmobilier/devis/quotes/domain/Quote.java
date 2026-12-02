@@ -34,14 +34,14 @@ public class Quote {
     }
 
     /** Provenance figee du prix d'une ligne. */
-    public record PriceInfo(String source, String confidence, String basis, boolean demo) {
+    public record PriceInfo(String source, String confidence, String basis, boolean demo, LocalDate observedOn) {
         public static PriceInfo manual() {
-            return new PriceInfo("MANUAL", null, "Prix saisi manuellement", false);
+            return new PriceInfo("MANUAL", null, "Prix saisi manuellement", false, LocalDate.now());
         }
     }
 
     public record LineSpec(Long materialId, String designation, String unitLabel, BigDecimal quantity,
-                           BigDecimal unitPrice, Tax tax, PriceInfo price) {}
+                           BigDecimal unitPrice, Tax tax, PriceInfo price, String section, String block, QuoteLine.Kind kind) {}
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -68,6 +68,14 @@ public class Quote {
     private String transportTaxCode;
     private String transportTaxLabel;
     private BigDecimal transportTaxRate;
+    /** Honoraires de suivi : % du sous-total apres remise, ajoutes au net HT (non taxes). */
+    @Column(nullable = false)
+    private BigDecimal feesPercent = BigDecimal.ZERO;
+    @Column(nullable = false)
+    private BigDecimal feesAmount = BigDecimal.ZERO;
+    /** Interrupteur HT/TTC/taxes : faux = aucun de ces termes et aucune taxe sur le document. */
+    @Column(nullable = false)
+    private boolean showTaxes = false;
     @Column(nullable = false)
     private BigDecimal subtotal = BigDecimal.ZERO;
     @Column(nullable = false)
@@ -101,8 +109,9 @@ public class Quote {
     private List<QuoteStatusChange> history = new ArrayList<>();
 
     public Quote(CompanySnapshot company, String clientName, String clientAddress, String projectTitle, String siteLocation,
-                 int validityDays, BigDecimal discountPercent, BigDecimal transportCost, Tax transportTax) {
+                 int validityDays, BigDecimal discountPercent, BigDecimal transportCost, Tax transportTax, BigDecimal feesPercent) {
         this.company = company;
+        this.feesPercent = feesPercent;
         this.clientName = clientName;
         this.clientAddress = clientAddress;
         this.projectTitle = projectTitle;
@@ -115,8 +124,8 @@ public class Quote {
     }
 
     public void updateHeader(String clientName, String clientAddress, String projectTitle, String siteLocation,
-                             int validityDays, BigDecimal discountPercent, BigDecimal transportCost, Tax transportTax) {
-        requireDraft();
+                             int validityDays, BigDecimal discountPercent, BigDecimal transportCost, Tax transportTax, BigDecimal feesPercent) {
+        this.feesPercent = feesPercent;
         this.clientName = clientName;
         this.clientAddress = clientAddress;
         this.projectTitle = projectTitle;
@@ -128,36 +137,48 @@ public class Quote {
         recalculate();
     }
 
+    /** Active ou desactive les taxes ; desactiver retire la taxe des lignes et du transport (recalcul au prochain updateHeader). */
+    public void setShowTaxes(boolean on) {
+        showTaxes = on;
+        if (!on) lines.forEach(l -> l.applyTax(Tax.NONE));
+    }
+
+    /** Applique une meme taxe a toutes les lignes existantes (Tax.NONE = la retirer). */
+    public void applyTaxToLines(Tax tax) {
+        lines.forEach(l -> l.applyTax(tax));
+    }
+
     public void addLine(LineSpec spec) {
-        requireDraft();
-        lines.add(new QuoteLine(this, lines.size() + 1, spec));
+        addLines(List.of(spec));
+    }
+
+    /** Un seul recalcul pour tout le lot. */
+    public void addLines(List<LineSpec> specs) {
+        for (LineSpec s : specs) lines.add(new QuoteLine(this, lines.size() + 1, s));
         recalculate();
     }
 
     public void removeLine(Long lineId) {
-        requireDraft();
-        if (!lines.removeIf(l -> lineId.equals(l.getId()))) throw new NotFoundException("Ligne de devis", lineId);
+        if (!lines.removeIf(l -> lineId.equals(l.getId()))) throw new NotFoundException("Ligne de facture proforma", lineId);
         for (int i = 0; i < lines.size(); i++) lines.get(i).setLineOrder(i + 1);
         recalculate();
     }
 
     public void changeQuantity(Long lineId, BigDecimal quantity) {
-        requireDraft();
         line(lineId).changeQuantity(quantity);
         recalculate();
     }
 
     public void repriceLine(Long lineId, BigDecimal unitPrice, PriceInfo price) {
-        requireDraft();
         line(lineId).changePrice(unitPrice, price);
         recalculate();
     }
 
     public void issue() {
-        requireDraft();
-        if (lines.isEmpty()) throw new BusinessRuleException("Un devis vide ne peut pas etre emis");
+        if (status != Status.DRAFT) throw new BusinessRuleException("Facture proforma deja emise");
+        if (lines.isEmpty()) throw new BusinessRuleException("Une facture proforma vide ne peut pas etre emise");
         if (lines.stream().anyMatch(QuoteLine::isDemoPrice))
-            throw new BusinessRuleException("Un devis contenant des prix de demonstration ne peut pas etre emis");
+            throw new BusinessRuleException("Une facture proforma contenant des prix de demonstration ne peut pas etre emise");
         status = Status.ISSUED;
         issueDate = LocalDate.now();
         history.add(new QuoteStatusChange(this, Status.DRAFT, Status.ISSUED));
@@ -178,7 +199,7 @@ public class Quote {
 
     private QuoteLine line(Long lineId) {
         return lines.stream().filter(l -> lineId.equals(l.getId())).findFirst()
-                .orElseThrow(() -> new NotFoundException("Ligne de devis", lineId));
+                .orElseThrow(() -> new NotFoundException("Ligne de facture proforma", lineId));
     }
 
     private void applyTransportTax(Tax t) {
@@ -194,20 +215,17 @@ public class Quote {
                 discountPercent, transportCost, new PricingEngine.Taxed(transportCost, transportTaxCode, transportTaxLabel, transportTaxRate));
         subtotal = t.subtotal();
         discountAmount = t.discount();
-        netHt = t.netHt();
+        // honoraires : % du sous-total apres remise (hors transport global), ajoutes sans taxe au net HT
+        feesAmount = subtotal.subtract(discountAmount).multiply(feesPercent).divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+        netHt = t.netHt().add(feesAmount);
         taxTotal = t.taxTotal();
-        totalTtc = t.totalTtc();
+        totalTtc = t.totalTtc().add(feesAmount);
         taxes.clear();
         t.taxes().forEach(x -> taxes.add(new QuoteTaxLine(this, x.code(), x.label(), x.rate(), x.base(), x.amount())));
     }
 
-    private void requireDraft() {
-        if (status != Status.DRAFT) throw new BusinessRuleException("Un devis emis est immuable");
-    }
-
-    /** Suppression douce d'un brouillon ; lignes, taxes et historique sont conserves. */
+    /** Suppression douce (brouillon ou emis) : la ligne reste en base, masquee par @SQLRestriction ; lignes, taxes et historique conserves. */
     public void softDelete() {
-        if (status != Status.DRAFT) throw new BusinessRuleException("Un devis emis ne peut pas etre supprime");
         deletedAt = LocalDateTime.now();
     }
 }
