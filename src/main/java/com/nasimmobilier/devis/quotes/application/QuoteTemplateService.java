@@ -31,7 +31,7 @@ public class QuoteTemplateService {
 
     public record TemplateRequest(@Schema(example = "Mur de cloture 20 m") @NotBlank @Size(max = 150) String name,
                                   @Size(max = 255) String description,
-                                  @NotEmpty @Valid List<ItemRequest> items) {}
+                                  @NotEmpty @Size(max = 200) @Valid List<ItemRequest> items) {}
 
     public record TemplateResponse(Long id, String name, String description, List<ItemRequest> items) {}
 

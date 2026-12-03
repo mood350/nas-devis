@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Prospection : choisit un centre (la localite saisie), un perimetre en km, puis rassemble les annonces des sites branches.
@@ -43,7 +44,7 @@ public class ProspectionService {
     public record SearchRequest(
             @Schema(description = "Localite ou quartier du centre", example = "Kegué") @NotBlank @Size(max = 150) String locality,
             @Schema(description = "Perimetre autour du centre, en km ; defaut 5", example = "5") @DecimalMin("0.5") @DecimalMax("100") Double radiusKm,
-            @Schema(description = "Categories (appartements, villas...) ; defaut : logements") List<@Size(max = 60) String> categories,
+            @Schema(description = "Categories (appartements, villas...) ; defaut : logements") @Size(max = 20) List<@Size(max = 60) String> categories,
             @Schema(description = "LOCATION ou VENTE ; absent = toutes") @Pattern(regexp = "LOCATION|VENTE") String offer,
             @Schema(description = "Vrai : relit d'abord les sites ; faux : cherche seulement dans les annonces deja gardees") Boolean refresh,
             @Schema(description = "Nombre maximum de nouvelles annonces lues par site ; defaut 20") @Min(1) @Max(100) Integer maxNew) {}
@@ -62,6 +63,8 @@ public class ProspectionService {
 
     /** Duree maximale d'une actualisation (l'ecran abandonne apres 3 minutes) ; modifiable par les tests. */
     long budgetMs = 120_000;
+    /** Une seule actualisation a la fois : en lancer en boucle occuperait tous les threads et surchargerait les sites. */
+    private final AtomicBoolean refreshing = new AtomicBoolean();
 
     private final List<ListingSource> sources;
     private final Geocoder geocoder;
@@ -85,8 +88,14 @@ public class ProspectionService {
         List<String> categories = r.categories() == null || r.categories().isEmpty() ? HOUSING : r.categories();
         Run run = new Run(System.currentTimeMillis() + budgetMs);
         if (Boolean.TRUE.equals(r.refresh())) {
-            for (ListingSource s : sources) refresh(s, categories, r.maxNew() != null ? r.maxNew() : 20, run);
-            repository.deleteOlderThan(LocalDateTime.now().minusDays(FRESH_DAYS)); // apres la lecture : seules les annonces disparues des listes vieillissent
+            if (!refreshing.compareAndSet(false, true))
+                throw new BusinessRuleException("Une actualisation est déjà en cours : réessayez dans quelques minutes");
+            try {
+                for (ListingSource s : sources) refresh(s, categories, r.maxNew() != null ? r.maxNew() : 20, run);
+                repository.deleteOlderThan(LocalDateTime.now().minusDays(FRESH_DAYS)); // apres la lecture : seules les annonces disparues des listes vieillissent
+            } finally {
+                refreshing.set(false);
+            }
         }
 
         Geo.Point c = center.point();

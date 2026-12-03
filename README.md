@@ -4,6 +4,10 @@ Un service web (API) pour **préparer des devis de chantier**.
 Vous gardez un catalogue de matériaux et les prix relevés chez vos fournisseurs. Le service choisit un prix fiable, calcule la remise, les taxes et le total, puis exporte le devis en **PDF**, en **Word (DOCX)** ou en **Excel (XLSX, formules vivantes)**.
 
 > ⚠️ **Pas d'authentification.** Tous les endpoints sont ouverts : n'exposez pas ce service tel quel sur Internet.
+>
+> Par défaut, l'API et l'interface n'écoutent que **votre machine**. L'API refuse aussi les noms d'hôte inconnus, les écritures déclenchées par un autre site web et les requêtes de plus de 6 Mo (ou sans `Content-Length`). Ces garde-fous ne remplacent pas une authentification : quiconque exécute un programme sur la machine garde un accès complet.
+>
+> Pour l'ouvrir à un réseau de confiance : `SERVER_ADDRESS=0.0.0.0` (API ; avec Docker, modifier aussi `ports` dans `docker-compose.yml`), `ALLOWED_HOSTS=192.168.1.20` (nom ou adresse tapé dans le navigateur) et, pour l'interface, `npm run dev -- -H 0.0.0.0`.
 
 **Sommaire** : [Démarrer](#démarrer-en-3-minutes) · [Premier devis](#votre-premier-devis) · [Comment ça marche](#comment-ça-marche) · [Endpoints](#endpoints) · [Configuration](#configuration) · [Développer et tester](#développer-et-tester)
 
@@ -185,6 +189,8 @@ Deux variables sont **obligatoires** : `DB_USER` et `DB_PASSWORD` (aucune valeur
 | `PRICING_REQUIRE_SAME_LOCALITY` | exiger la même ville | `true` |
 | `QUOTE_MAX_DISCOUNT_PERCENT` | remise maximale d'un devis (%) | `100` |
 | `SPRING_PROFILES_ACTIVE` | `demo` charge le catalogue fictif | vide |
+| `SERVER_ADDRESS` | adresse d'écoute de l'API (`0.0.0.0` l'ouvre au réseau) | `127.0.0.1` |
+| `ALLOWED_HOSTS` | noms d'hôte acceptés en plus de `localhost`, `127.0.0.1`, `[::1]` | vide |
 
 **Avec Docker Compose**, ces variables se mettent dans le fichier `.env` (jamais versionné). Le compose fixe lui-même `DB_USER=nasim` et `DB_URL`. L'application tourne sans droits root dans son conteneur, avec un contrôle de santé intégré (`docker ps` affiche `healthy`).
 

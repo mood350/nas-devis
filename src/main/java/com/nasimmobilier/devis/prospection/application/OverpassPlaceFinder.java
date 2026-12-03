@@ -20,7 +20,8 @@ public class OverpassPlaceFinder implements PlaceFinder {
 
     // regex : trois champs d'un JSON simple (Overpass le met en page : espaces et retours a la ligne), sans dependance de plus
     private static final Pattern NODE = Pattern.compile("\"lat\":\\s*(-?[0-9.]+),\\s*\"lon\":\\s*(-?[0-9.]+),\\s*\"tags\":\\s*\\{[^}]*?\"name\":\\s*\"([^\"]+)\"");
-    // shortcut: cache memoire sans limite, cle = centre arrondi a 0,01 degre + perimetre ; a borner si l'usage grandit
+    // cle = centre arrondi a 0,01 degre + perimetre ; au-dela de MAX_CACHED, on repart d'un cache vide
+    private static final int MAX_CACHED = 500;
     private final Map<String, List<Place>> cache = new ConcurrentHashMap<>();
     private static final List<String> ENDPOINTS = List.of("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter");
     private static final long DOWN_MS = 5 * 60_000;
@@ -50,6 +51,7 @@ public class OverpassPlaceFinder implements PlaceFinder {
         if (hit != null) return hit;
         String query = "[out:json][timeout:25];node[\"place\"~\"^(suburb|neighbourhood|quarter|village|hamlet)$\"][\"name\"](around:" + meters + "," + c.lat() + "," + c.lng() + ");out;";
         List<Place> places = parse(fetch(URLEncoder.encode(query, StandardCharsets.UTF_8)));
+        if (cache.size() >= MAX_CACHED) cache.clear();
         cache.put(key, places);
         return places;
     }

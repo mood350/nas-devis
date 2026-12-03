@@ -5,6 +5,7 @@ import com.nasimmobilier.devis.prospection.application.ListingSource.Detail;
 import com.nasimmobilier.devis.prospection.application.ProspectionService.SearchRequest;
 import com.nasimmobilier.devis.prospection.domain.ProspectListing;
 import com.nasimmobilier.devis.prospection.domain.ProspectListingRepository;
+import com.nasimmobilier.devis.shared.BusinessRuleException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -19,6 +20,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -77,6 +79,27 @@ class ProspectionServiceTest {
         assertEquals(1, res.added(), "a est gardée, b a échoué");
         assertEquals(2, res.errors().size(), "les deux pannes sont signalées, sans arrêter la recherche");
         verify(repo).deleteOlderThan(any()); // les annonces trop anciennes sont purgées à chaque actualisation
+    }
+
+    /** Une seconde actualisation pendant la premiere est refusee, puis de nouveau possible ensuite. */
+    @Test
+    void onlyOneRefreshRunsAtATime() {
+        var holder = new ProspectionService[1];
+        var request = new SearchRequest("Kégué", 5.0, List.of("appartements"), null, true, 1);
+        var refusals = new ArrayList<String>();
+        Fake slow = new Fake() {
+            public List<Card> cards(String category, int pages) {
+                refusals.add(assertThrows(BusinessRuleException.class, () -> holder[0].search(request)).getMessage());
+                return List.of();
+            }
+            Detail read(Card c) { return new Detail(""); }
+        };
+        holder[0] = new ProspectionService(List.of(slow), CENTER, NO_PLACES, repo());
+
+        holder[0].search(request);
+        holder[0].search(request);
+
+        assertEquals(2, refusals.size(), "la 2e actualisation a bien eu lieu, et chaque appel imbriqué a été refusé");
     }
 
     /** Un prix « 1.500.000 » ou une adresse inattendue dans UNE annonce ne doit pas faire perdre toute la lecture. */

@@ -22,7 +22,8 @@ services:
       DB_USER: nasim
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD est requis (voir .env.example)}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      SERVER_ADDRESS: 0.0.0.0 # dans le conteneur ; la publication ci-dessous reste limitee a la machine
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080" # API sans authentification : jamais ouverte au reseau par defaut
 volumes:
   pgdata:

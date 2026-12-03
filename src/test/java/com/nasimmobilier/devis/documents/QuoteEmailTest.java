@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
+import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.context.ActiveProfiles;
@@ -136,6 +137,23 @@ class QuoteEmailTest {
         QuoteMailer mailer = new QuoteMailer(provider, "devis@nas-sarra.test");
         for (int i = 0; i < 30; i++) mailer.send("a@b.co", "s", "t", List.of());
         assertThrows(BusinessRuleException.class, () -> mailer.send("a@b.co", "s", "t", List.of()));
+    }
+
+    /** Le message d'erreur SMTP peut nommer le serveur et le compte : il reste dans le journal. */
+    @Test
+    void smtpErrorDetailsAreNotReturnedToTheCaller() {
+        var smtp = new JavaMailSenderImpl() {
+            @Override
+            protected void doSend(MimeMessage[] messages, Object[] originals) {
+                throw new MailAuthenticationException("compte-secret@smtp.interne refuse");
+            }
+        };
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(smtp);
+        QuoteMailer mailer = new QuoteMailer(provider, "devis@nas-sarra.test");
+        var error = assertThrows(BusinessRuleException.class, () -> mailer.send("a@b.co", "s", "t", List.of()));
+        assertTrue(error.getMessage().startsWith("Envoi impossible") && !error.getMessage().contains("secret"), error.getMessage());
     }
 
     @Test
