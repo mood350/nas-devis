@@ -3,6 +3,9 @@ package com.nasimmobilier.devis.quotes;
 import com.jayway.jsonpath.JsonPath;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import com.nasimmobilier.devis.pricing.domain.PriceObservationRepository;
 import org.junit.jupiter.api.Test;
@@ -90,6 +93,112 @@ class QuoteFlowTest {
 
     // ---------- tests ----------
 
+    private static int valueRow(Sheet sh, String label) {
+        for (Row r : sh) if (r.getCell(1) != null && r.getCell(1).getCellType() == org.apache.poi.ss.usermodel.CellType.STRING && label.equals(r.getCell(1).getStringCellValue())) return r.getRowNum();
+        throw new AssertionError("ligne Excel absente : " + label);
+    }
+
+    private static double valueOfRow(Sheet sh, org.apache.poi.ss.usermodel.FormulaEvaluator eval, String label) {
+        return eval.evaluate(sh.getRow(valueRow(sh, label)).getCell(5)).getNumberValue();
+    }
+
+    @Test
+    void quoteIsLaidOutByTradeWithBlockTotalsFeesAndRecap() throws Exception {
+        String body = "{\"clientName\":\"K\",\"projectTitle\":\"Renovation villa\",\"siteLocation\":\"Lomé\",\"feesPercent\":15,\"lines\":["
+                + "{\"section\":\"Menuiserie aluminium\",\"block\":\"Rez-de-chaussée + R+1\",\"designation\":\"Porte\",\"unit\":\"U\",\"quantity\":1,\"unitPrice\":90000},"
+                + "{\"section\":\"Menuiserie aluminium\",\"block\":\"Rez-de-chaussée + R+1\",\"designation\":\"Grillage\",\"unit\":\"Rouleaux\",\"quantity\":4,\"unitPrice\":15000},"
+                + "{\"section\":\"Menuiserie aluminium\",\"block\":\"Rez-de-chaussée + R+1\",\"kind\":\"TRANSPORT\",\"quantity\":15000},"
+                + "{\"section\":\"Menuiserie aluminium\",\"block\":\"Rez-de-chaussée + R+1\",\"kind\":\"LABOUR\",\"quantity\":50000},"
+                + "{\"section\":\"Menuiserie bois\",\"block\":\"Charpente\",\"designation\":\"PVC\",\"unit\":\"U\",\"quantity\":2,\"unitPrice\":10000},"
+                + "{\"section\":\"Menuiserie bois\",\"block\":\"Charpente\",\"kind\":\"LABOUR\",\"quantity\":30000},"
+                + "{\"section\":\"Menuiserie bois\",\"block\":\"Cuisine\",\"designation\":\"Evier\",\"unit\":\"U\",\"quantity\":1,\"unitPrice\":5000}]}";
+        String q = create("/api/quotes", body);
+        // 215 000 + 50 000 + 5 000 = 270 000 ; honoraires 15 % = 40 500 ; total 310 500 (aucune taxe)
+        mvc.perform(get("/api/quotes/" + id(q)))
+                .andExpect(jsonPath("$.subtotal").value(270000.00)).andExpect(jsonPath("$.feesAmount").value(40500.00))
+                .andExpect(jsonPath("$.netHt").value(310500.00)).andExpect(jsonPath("$.totalTtc").value(310500.00))
+                .andExpect(jsonPath("$.trades.length()").value(2))
+                .andExpect(jsonPath("$.trades[0].numeral").value("I")).andExpect(jsonPath("$.trades[0].title").value("Menuiserie aluminium"))
+                .andExpect(jsonPath("$.trades[0].subtotal").value(215000.00))
+                .andExpect(jsonPath("$.trades[0].rows[*].kind").value(contains("BLOCK_TITLE", "ITEM", "ITEM", "TRANSPORT", "PURCHASES", "LABOUR", "SUBTOTAL")))
+                .andExpect(jsonPath("$.trades[0].rows[1].number").value("1.2")).andExpect(jsonPath("$.trades[0].rows[4].total").value(165000.00))
+                .andExpect(jsonPath("$.trades[1].numeral").value("II")).andExpect(jsonPath("$.trades[1].subtotal").value(55000.00))
+                // 2 blocs : sous-total par bloc puis du corps de metier ; Total Achats seulement si le bloc a un forfait
+                .andExpect(jsonPath("$.trades[1].rows[*].kind").value(contains("BLOCK_TITLE", "ITEM", "PURCHASES", "LABOUR", "SUBTOTAL", "BLOCK_TITLE", "ITEM", "SUBTOTAL", "SUBTOTAL")))
+                .andExpect(jsonPath("$.trades[1].rows[8].label").value("Sous-total Menuiserie bois"))
+                .andExpect(jsonPath("$.recap.length()").value(3)).andExpect(jsonPath("$.recap[2].total").value(40500.00))
+                .andExpect(jsonPath("$.lines[2].kind").value("TRANSPORT")).andExpect(jsonPath("$.lines[2].designation").value("Transport"));
+        // PDF et Word reprennent la mise en page par corps de metier (bandeaux, sous-totaux, honoraires, recapitulatif)
+        byte[] pdf = mvc.perform(get("/api/quotes/" + id(q) + "/pdf")).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (PDDocument doc = PDDocument.load(pdf)) {
+            String text = new PDFTextStripper().getText(doc);
+            for (String expected : new String[]{"FACTURE PROFORMA QUANTITATIVE ET ESTIMATIVE - RENOVATION VILLA", "MENUISERIE ALUMINIUM", "Total Achats", "Sous-total Menuiserie aluminium",
+                    "SOUS-TOTAL GÉNÉRAL", "Honoraires suivi de chantier (15 %)", "RÉCAPITULATIF", "310 500,00"})
+                assertTrue(text.contains(expected), "PDF sans : " + expected);
+        }
+        byte[] docx = mvc.perform(get("/api/quotes/" + id(q) + "/docx")).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(docx))) {
+            assertEquals(4, doc.getTables().size(), "en-tete, lignes, recapitulatif, signatures");
+            assertTrue(doc.getTables().get(2).getText().contains("Honoraires suivi de chantier"));
+        }
+        // Excel : les totaux sont des formules vivantes qui reproduisent ceux du serveur, et suivent une quantite modifiee
+        byte[] xlsx = mvc.perform(get("/api/quotes/" + id(q) + "/xlsx")).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+            Sheet sh = wb.getSheetAt(0);
+            var eval = wb.getCreationHelper().createFormulaEvaluator();
+            assertEquals(310500.0, valueOfRow(sh, eval, "TOTAL GÉNÉRAL"), 0.001);
+            assertEquals(270000.0, valueOfRow(sh, eval, "SOUS-TOTAL GÉNÉRAL"), 0.001);
+            assertEquals(165000.0, valueOfRow(sh, eval, "Total Achats"), 0.001);
+            assertTrue(sh.getRow(valueRow(sh, "Total Achats")).getCell(5).getCellFormula().startsWith("SUM("), "Total Achats est une formule");
+            for (Row r : sh) if ("Porte".equals(r.getCell(1) == null ? "" : r.getCell(1).getStringCellValue())) r.getCell(3).setCellValue(2); // 1 -> 2 portes
+            eval.clearAllCachedResultValues();
+            assertEquals(360000.0, valueOfRow(sh, eval, "SOUS-TOTAL GÉNÉRAL"), 0.001);
+            assertEquals(414000.0, valueOfRow(sh, eval, "TOTAL GÉNÉRAL"), 0.001); // + 15 % d'honoraires
+        }
+        // un forfait se corrige comme une quantite (quantite = montant)
+        long transport = ((Number) JsonPath.read(json("/api/quotes/" + id(q)), "$.lines[2].id")).longValue();
+        mvc.perform(put("/api/quotes/" + id(q) + "/lines/" + transport).contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":20000}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.subtotal").value(275000.00)).andExpect(jsonPath("$.feesAmount").value(41250.00));
+        // un devis sans decoupage garde une mise en page plate, sans recapitulatif
+        String flat = quote(materialWithPrices("sac", "sac", "4800", "5000", "5200"), "");
+        mvc.perform(get("/api/quotes/" + id(flat))).andExpect(jsonPath("$.trades.length()").value(1)).andExpect(jsonPath("$.trades[0].title").value(""))
+                .andExpect(jsonPath("$.trades[0].rows[0].number").value("1")).andExpect(jsonPath("$.recap.length()").value(0))
+                .andExpect(jsonPath("$.feesAmount").value(0.00));
+    }
+
+    @Test
+    void typedArticleIsKeptInCatalogueAndPriceEditedOnce() throws Exception {
+        String name = "Peinture test " + uid();
+        String quick = "{\"name\":\"" + name + "\",\"unit\":\"seau\",\"unitPrice\":18000}";
+        long mat = id(ok("/api/materials/quick", quick));
+        // meme nom (casse ignoree) : meme article, prix mis a jour ; pas de doublon
+        assertEquals(mat, id(ok("/api/materials/quick", quick.replace(name, name.toUpperCase()).replace("18000", "19000"))));
+        mvc.perform(get("/api/materials/" + mat)).andExpect(jsonPath("$.unitPrice").value(19000.00))
+                .andExpect(jsonPath("$.unitCode").value("seau")).andExpect(jsonPath("$.hasImage").value(false));
+
+        // autre unite pour le meme nom : refuse, le prix de l'article ne change pas
+        mvc.perform(post("/api/materials/quick").contentType(MediaType.APPLICATION_JSON).content(quick.replace("seau", "kg").replace("18000", "1")))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(get("/api/materials/" + mat)).andExpect(jsonPath("$.unitPrice").value(19000.00));
+
+        // la ligne reprend le prix de l'article sans l'indiquer ; un changement ulterieur ne touche pas le devis cree
+        String q = create("/api/quotes", "{\"clientName\":\"K\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"lines\":[{\"materialId\":" + mat + ",\"quantity\":2}]}");
+        mvc.perform(get("/api/quotes/" + id(q))).andExpect(jsonPath("$.lines[0].unitPrice").value(19000.00))
+                .andExpect(jsonPath("$.lines[0].priceSource").value("ARTICLE")).andExpect(jsonPath("$.totalTtc").value(38000.00));
+        ok("/api/materials/quick", quick.replace("18000", "20000"));
+        mvc.perform(get("/api/quotes/" + id(q))).andExpect(jsonPath("$.lines[0].unitPrice").value(19000.00));
+        // /reprice (brouillon) reprend le nouveau prix de l'article
+        mvc.perform(post("/api/quotes/" + id(q) + "/reprice")).andExpect(status().isOk()).andExpect(jsonPath("$.lines[0].unitPrice").value(20000.00));
+
+        // photo : formats limites, relue telle quelle
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G'};
+        mvc.perform(put("/api/materials/" + mat + "/image").contentType(MediaType.IMAGE_PNG).content(png)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/materials/" + mat + "/image")).andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andExpect(content().bytes(png));
+        mvc.perform(get("/api/materials/" + mat)).andExpect(jsonPath("$.hasImage").value(true));
+        mvc.perform(put("/api/materials/" + mat + "/image").contentType(MediaType.IMAGE_GIF).content(png)).andExpect(status().isUnsupportedMediaType());
+    }
+
     @Test
     void quoteWithoutAnyTaxConfigurationHasNoTax() throws Exception {
         long mat = materialWithPrices("sac", "sac", "4800", "5000", "5200");
@@ -109,7 +218,7 @@ class QuoteFlowTest {
                 .andExpect(jsonPath("$.lines[0].priceBasis").value(containsString("Mediane de 3")))
                 .andExpect(jsonPath("$.lines[1].priceSource").value("MANUAL"))
                 .andExpect(jsonPath("$.history.length()").value(1))
-                .andExpect(jsonPath("$.company.name").value("NASIM IMMOBILIER"));
+                .andExpect(jsonPath("$.company.name").value("NAS-SARRA Immobilier"));
     }
 
     @Test
@@ -134,6 +243,66 @@ class QuoteFlowTest {
                 .andExpect(jsonPath("$.totalTtc").value(55100.00))
                 .andExpect(jsonPath("$.lines[0].taxRate").value(10.00))
                 .andExpect(jsonPath("$.lines[1].taxCode").doesNotExist());
+    }
+
+    @Test
+    void emailSendingIsOptionalAndOffByDefault() throws Exception {
+        // sans serveur SMTP configure : rien ne change, le bouton est masque et l'envoi refuse proprement
+        mvc.perform(get("/api/email-status")).andExpect(jsonPath("$.enabled").value(false));
+        mvc.perform(post("/api/quotes/1/email").contentType(MediaType.APPLICATION_JSON).content("{\"to\":\"client@exemple.com\"}"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("non configuré")));
+    }
+
+    @Test
+    void taxTermsCanBeSwitchedOnAndOff() throws Exception {
+        String code = "T18-" + uid();
+        create("/api/tax-rates", "{\"code\":\"" + code + "\",\"label\":\"TVA test\",\"ratePercent\":18}");
+        ok("/api/tax-rates/" + code + "/validate", "");
+        String q = create("/api/quotes", "{\"clientName\":\"C\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"transportCost\":1000,\"lines\":[" + MANUAL_LINE + "]}");
+        long id = id(q);
+        String header = "\"clientName\":\"C\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\"";
+        // interrupteur coupe (defaut sans taxe) : ni HT ni TTC, et aucune taxe acceptee
+        mvc.perform(get("/api/quotes/" + id)).andExpect(jsonPath("$.showTaxes").value(false)).andExpect(jsonPath("$.totalTtc").value(6000.00));
+        String text = pdfText(id);
+        assertTrue(text.contains("TOTAL GÉNÉRAL") && text.contains("Frais de transport") && !text.contains("TTC") && !text.contains(" HT") && !text.contains("Aucune taxe"), text);
+        mvc.perform(post("/api/quotes/" + id + "/lines").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"designation\":\"x\",\"unit\":\"u\",\"quantity\":1,\"unitPrice\":10,\"taxCode\":\"" + code + "\"}")).andExpect(status().isUnprocessableContent());
+        // activer + ajouter la taxe a toutes les lignes : 5000 -> TVA 900 ; le transport (1000) reste hors taxe
+        mvc.perform(put("/api/quotes/" + id).contentType(MediaType.APPLICATION_JSON).content("{" + header + ",\"showTaxes\":true,\"taxCode\":\"" + code + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.showTaxes").value(true)).andExpect(jsonPath("$.taxTotal").value(900.00)).andExpect(jsonPath("$.totalTtc").value(6900.00));
+        text = pdfText(id);
+        assertTrue(text.contains("TOTAL GÉNÉRAL TTC") && text.contains("Sous-total HT") && text.contains("Total net HT") && text.contains("TVA test"), text);
+        // couper l'interrupteur retire la taxe et les termes
+        mvc.perform(put("/api/quotes/" + id).contentType(MediaType.APPLICATION_JSON).content("{" + header + ",\"showTaxes\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.taxes.length()").value(0)).andExpect(jsonPath("$.totalTtc").value(6000.00));
+        assertFalse(pdfText(id).contains("TTC"));
+    }
+
+    @Test
+    void excelFormulasMatchServerTotalsWithDiscountFeesAndTaxes() throws Exception {
+        String code = "T18-" + uid();
+        create("/api/tax-rates", "{\"code\":\"" + code + "\",\"label\":\"TVA\",\"ratePercent\":18}");
+        ok("/api/tax-rates/" + code + "/validate", "");
+        String head = "{\"clientName\":\"C\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"discountPercent\":7.5,\"transportCost\":1000,\"feesPercent\":15,";
+        String taxed = "{\"designation\":\"A\",\"unit\":\"u\",\"quantity\":3,\"unitPrice\":1234.55,\"taxCode\":\"" + code + "\"}";
+        String plain = "{\"designation\":\"B\",\"unit\":\"u\",\"quantity\":1,\"unitPrice\":999.99}";
+        // un groupe fiscal (tout taxe) puis deux groupes (taxe + hors taxe) : Excel doit retrouver le total du serveur au centime
+        String[][] cases = {{taxed + "," + taxed.replace("\"A\"", "\"A2\""), "\"taxCode\":\"" + code + "\","}, {taxed + "," + plain, ""}}; // 2e cas : "plain" reste hors taxe
+        for (String[] c : cases) {
+            long id = id(create("/api/quotes", head + c[1] + "\"transportTaxCode\":\"" + code + "\",\"lines\":[" + c[0] + "]}"));
+            double expected = ((Number) JsonPath.read(json("/api/quotes/" + id), "$.totalTtc")).doubleValue();
+            byte[] xlsx = mvc.perform(get("/api/quotes/" + id + "/xlsx")).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+            try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+                assertEquals(expected, valueOfRow(wb.getSheetAt(0), wb.getCreationHelper().createFormulaEvaluator(), "TOTAL GÉNÉRAL TTC"), 0.001);
+            }
+        }
+    }
+
+    private String pdfText(long id) throws Exception {
+        byte[] pdf = mvc.perform(get("/api/quotes/" + id + "/pdf")).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (PDDocument doc = PDDocument.load(pdf)) {
+            return new PDFTextStripper().getText(doc);
+        }
     }
 
     @Test
@@ -201,7 +370,7 @@ class QuoteFlowTest {
     }
 
     @Test
-    void draftCanBeEditedThenIssuedAndBecomesImmutable() throws Exception {
+    void draftCanBeEditedIssuedStaysEditableAndIsSoftDeleted() throws Exception {
         long mat = materialWithPrices("sac", "sac", "4800", "5000", "5200");
         String q = quote(mat, "");
         long qid = id(q);
@@ -235,13 +404,18 @@ class QuoteFlowTest {
                 .andExpect(jsonPath("$.history[1].to").value("ISSUED"));
         long first = ((Number) JsonPath.read(json("/api/quotes/" + qid), "$.lines[0].id")).longValue();
         mvc.perform(post("/api/quotes/" + qid + "/issue")).andExpect(status().isUnprocessableContent());
-        mvc.perform(post("/api/quotes/" + qid + "/lines").contentType(MediaType.APPLICATION_JSON).content(MANUAL_LINE)).andExpect(status().isUnprocessableContent());
-        mvc.perform(put("/api/quotes/" + qid + "/lines/" + first).contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":1}")).andExpect(status().isUnprocessableContent());
-        mvc.perform(delete("/api/quotes/" + qid + "/lines/" + first)).andExpect(status().isUnprocessableContent());
-        mvc.perform(post("/api/quotes/" + qid + "/reprice")).andExpect(status().isUnprocessableContent());
+        // un devis emis reste modifiable : lignes, quantites, prix, en-tete
+        mvc.perform(post("/api/quotes/" + qid + "/lines").contentType(MediaType.APPLICATION_JSON).content(MANUAL_LINE)).andExpect(status().isCreated());
+        mvc.perform(put("/api/quotes/" + qid + "/lines/" + first).contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":1}")).andExpect(status().isOk());
+        mvc.perform(delete("/api/quotes/" + qid + "/lines/" + first)).andExpect(status().isOk());
+        mvc.perform(post("/api/quotes/" + qid + "/reprice")).andExpect(status().isOk());
         mvc.perform(put("/api/quotes/" + qid).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"clientName\":\"X\",\"projectTitle\":\"Y\",\"siteLocation\":\"Z\"}")).andExpect(status().isUnprocessableContent());
-        mvc.perform(delete("/api/quotes/" + qid)).andExpect(status().isUnprocessableContent());
+                .content("{\"clientName\":\"X\",\"projectTitle\":\"Y\",\"siteLocation\":\"Lomé\"}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.clientName").value("X")).andExpect(jsonPath("$.status").value("ISSUED"));
+        // suppression douce meme apres emission : masque partout, mais la ligne reste en base
+        mvc.perform(delete("/api/quotes/" + qid)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/quotes/" + qid)).andExpect(status().isNotFound());
+        assertEquals(1, jdbc.queryForObject("select count(*) from quotes where id = ? and deleted_at is not null", Integer.class, qid));
     }
 
     @Test
@@ -498,8 +672,8 @@ class QuoteFlowTest {
         try (PDDocument doc = PDDocument.load(pdf)) {
             assertTrue(doc.getNumberOfPages() >= 2, "tableau multipage attendu");
             String text = new PDFTextStripper().getText(doc);
-            for (String expected : new String[]{"NASIM IMMOBILIER", "Désignation", "Société Générale du Bâtiment", "Chantier", "Lomé - Agoè",
-                    "Frais de transport", "TOTAL GÉNÉRAL TTC", "Aucune taxe appliquée", "Cachet et signature", "Valable jusqu", "éàùçœ", "Page 1 / "})
+            for (String expected : new String[]{"NAS-SARRA Immobilier", "Désignation", "Société Générale du Bâtiment", "Chantier", "Lomé - Agoè",
+                    "Frais de transport", "TOTAL GÉNÉRAL", "Cachet et signature", "Valable jusqu", "éàùçœ", "Page 1 / "})
                 assertTrue(text.contains(expected), "PDF sans : " + expected);
             assertTrue(text.contains("DEV-"), "numero de devis");
         }
@@ -509,7 +683,7 @@ class QuoteFlowTest {
             assertEquals(1 + 62, items.getNumberOfRows());
             assertTrue(items.getRow(0).getTableCells().get(1).getText().equals("Désignation"));
             String all = doc.getParagraphs().stream().map(p -> p.getText()).reduce("", String::concat);
-            assertTrue(all.contains("Chantier : Lomé - Agoè") && all.contains("TOTAL GÉNÉRAL TTC") && all.contains("Frais de transport"));
+            assertTrue(all.contains("Chantier : Lomé - Agoè") && all.contains("TOTAL GÉNÉRAL") && all.contains("Frais de transport"));
         }
         mvc.perform(get("/api/quotes/999999/pdf")).andExpect(status().isNotFound());
     }

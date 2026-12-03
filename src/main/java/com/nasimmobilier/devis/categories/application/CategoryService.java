@@ -50,6 +50,14 @@ public class CategoryService {
                 pq.pageable(Set.of("id", "name"), Sort.by("name"))), this::toResponse);
     }
 
+    public Category findOrCreate(String name) {
+        return repository.findFirstByNameIgnoreCase(name).orElseGet(() -> {
+            Category c = new Category();
+            c.setName(name);
+            return repository.saveAndFlush(c);
+        });
+    }
+
     public Category find(Long id) {
         return repository.findById(id).orElseThrow(() -> new NotFoundException("Categorie", id));
     }

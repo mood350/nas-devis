@@ -7,7 +7,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.util.Optional;
+
 public interface MaterialRepository extends JpaRepository<Material, Long>, JpaSpecificationExecutor<Material> {
+
+    Optional<Material> findFirstByNameIgnoreCase(String name);
 
     /** category et unit sont charges par jointure : pas de N+1 a l'affichage de la page. */
     @Override

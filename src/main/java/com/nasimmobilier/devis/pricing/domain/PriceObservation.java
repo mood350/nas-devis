@@ -1,6 +1,7 @@
 package com.nasimmobilier.devis.pricing.domain;
 
 import com.nasimmobilier.devis.shared.BusinessRuleException;
+import com.nasimmobilier.devis.shared.TextKey;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -44,6 +45,11 @@ public class PriceObservation {
     @Column(nullable = false)
     private boolean demo;
     private String characteristics;
+    /** Formes normalisees (TextKey) servant aux recherches SQL ; la saisie d'origine reste affichee telle quelle. */
+    @Column(name = "locality_key", nullable = false, updatable = false)
+    private String localityKey;
+    @Column(name = "characteristics_key", nullable = false, updatable = false)
+    private String characteristicsKey;
     private String sourceReference;
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -62,6 +68,8 @@ public class PriceObservation {
         this.observedOn = observedOn;
         this.sourceType = sourceType;
         this.characteristics = characteristics;
+        this.localityKey = TextKey.of(locality);
+        this.characteristicsKey = TextKey.of(characteristics);
         this.sourceReference = sourceReference;
     }
 

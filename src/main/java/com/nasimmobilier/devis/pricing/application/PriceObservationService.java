@@ -2,6 +2,7 @@ package com.nasimmobilier.devis.pricing.application;
 
 import com.nasimmobilier.devis.catalog.application.MaterialService;
 import com.nasimmobilier.devis.catalog.domain.Material;
+import com.nasimmobilier.devis.pricing.domain.LocalityPolicy;
 import com.nasimmobilier.devis.pricing.domain.PriceObservation;
 import com.nasimmobilier.devis.pricing.domain.PriceObservation.SourceType;
 import com.nasimmobilier.devis.pricing.domain.PriceObservation.Status;
@@ -55,6 +56,7 @@ public class PriceObservationService {
     private final MaterialService materials;
     private final SupplierService suppliers;
     private final UnitConversionService conversions;
+    private final LocalityPolicy localities;
 
     public ObservationResponse create(ObservationRequest r) {
         Material m = materials.find(r.materialId());
@@ -93,7 +95,7 @@ public class PriceObservationService {
             if (f.status() != null) p.add(cb.equal(root.get("status"), f.status()));
             if (f.sourceType() != null) p.add(cb.equal(root.get("sourceType"), f.sourceType()));
             if (f.locality() != null && !f.locality().isBlank())
-                p.add(cb.equal(cb.lower(root.get("locality")), f.locality().trim().toLowerCase()));
+                p.add(root.get("localityKey").in(localities.equivalentKeys(f.locality())));
             if (!pq.search().isEmpty())
                 p.add(cb.like(cb.lower(root.get("sourceReference")), "%" + pq.search().toLowerCase() + "%"));
             return cb.and(p.toArray(Predicate[]::new));

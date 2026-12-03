@@ -15,11 +15,12 @@ import java.time.LocalDateTime;
 public class TaxRate {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @Column(nullable = false, unique = true, length = 30)
+    // code et taux ne changent jamais apres creation : les devis figent le taux, un nouveau taux = un nouveau code
+    @Column(nullable = false, unique = true, length = 30, updatable = false)
     private String code;
     @Column(nullable = false, length = 100)
     private String label;
-    @Column(name = "rate_percent", nullable = false, precision = 5, scale = 2)
+    @Column(name = "rate_percent", nullable = false, precision = 5, scale = 2, updatable = false)
     private BigDecimal ratePercent;
     @Column(nullable = false)
     private boolean validated;

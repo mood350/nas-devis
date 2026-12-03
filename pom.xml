@@ -50,6 +50,17 @@
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
+        <!-- Prospection : lecture du HTML des sites d'annonces -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.19.1</version>
+        </dependency>
+        <!-- Envoi facultatif des documents par e-mail (inactif tant que SPRING_MAIL_HOST n'est pas defini) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
         <!-- Export DOCX -->
         <dependency>
             <groupId>org.apache.poi</groupId>

@@ -57,6 +57,7 @@ flowchart TD
 - `COMMERCIAL` et `ADMINISTRATIVE_REFERENCE` ne sont jamais mélangés : une résolution ne lit qu'un type (défaut `COMMERCIAL`, imposé aux devis).
 - Observations append-only ; seul le statut évolue (`PENDING → VALIDATED | REJECTED`).
 - Prix par unité du matériau = prix observé ÷ (nombre d'unités du matériau par unité de vente). Conversions : table `unit_conversions`, sens inverse déduit, `t → kg = 1000` migré.
+- Filtrage : matériau, source, statut, fraîcheur, variante et localité sont appliqués **dans la requête** (colonnes `locality_key` / `characteristics_key`, calculées par `TextKey`) avant le plafond de 200 candidats, pour que des relevés récents d'autres villes ne masquent jamais ceux du chantier ; un petit échantillon non filtré sert uniquement à expliquer les exclusions.
 - Médiane : valeur centrale, ou moyenne des deux centrales si nombre pair ; arrondi HALF_UP à 2 décimales.
 - Confiance : `HIGH` si ≥ `highConfidenceMinObservations`, ≥ 2 fournisseurs et écart (max−min)/médiane ≤ `highConfidenceMaxSpreadPercent` ; `MEDIUM` si ≥ 2 observations de ≥ 2 fournisseurs ; sinon `LOW`.
 - Prix de démonstration (`demo = true`) : utilisables seulement si `app.pricing.include-demo=true` ; la ligne et le devis sont alors marqués, et le devis **ne peut pas être émis**.
@@ -92,10 +93,12 @@ stateDiagram-v2
   DRAFT --> ISSUED: émission (non vide, sans prix DEMO)
   ISSUED --> [*]
 ```
-`ISSUED` est immuable (422 sur toute modification). Chaque transition est tracée dans `quote_status_history`.
+Les lignes portent un corps de métier (`section`), un bloc et un type (`ITEM`, `TRANSPORT`, `LABOUR`) ; `QuoteLayout` en déduit une seule fois la mise en page (`trades`, `recap`) partagée par l'API, le PDF et le Word. Les honoraires (`fees_percent`) s'ajoutent au net HT sans taxe.
+
+`ISSUED` reste modifiable (seule une nouvelle émission est refusée, 422) ; la suppression est douce (`deleted_at`) quel que soit le statut. Chaque transition est tracée dans `quote_status_history`.
 
 ## Exports
-PDF A4 : Thymeleaf (`templates/quotes/quote.html`) → OpenHTMLtoPDF ; en-tête de tableau répété sur chaque page, numérotation « Page x / y », logo, signature et cachet. DOCX : Apache POI, vrais tableaux Word (en-tête répété). Les deux sont dérivés du seul `QuoteResponse` (snapshot) ; seul le logo est relu à l'export.
+PDF A4 : Thymeleaf (`templates/quotes/quote.html`) → OpenHTMLtoPDF ; en-tête de tableau répété sur chaque page, numérotation « Page x / y », logo, signature et cachet. DOCX : Apache POI, vrais tableaux Word (en-tête répété). Les deux sont dérivés du seul `QuoteResponse` (snapshot) ; seul le logo est relu à l'export. XLSX : `XlsxQuoteRenderer` (POI), mêmes lignes mais totaux, sous-totaux, honoraires, taxes et récapitulatif en formules Excel (seuls quantités, prix, forfaits et taux sont des valeurs).
 
 ## Tests PostgreSQL
 `QuoteDbContractPostgresTest` (6 tests, Testcontainers, PostgreSQL 16) rejoue le contrat de `QuoteDbContractTest` sur un vrai
