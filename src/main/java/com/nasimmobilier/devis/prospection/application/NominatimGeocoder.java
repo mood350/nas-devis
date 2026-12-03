@@ -18,7 +18,7 @@ public class NominatimGeocoder implements Geocoder {
 
     // JSON simple et stable : une regex evite une dependance de plus pour deux champs
     private static final Pattern RESULT = Pattern.compile("\"lat\":\"(-?[0-9.]+)\",\"lon\":\"(-?[0-9.]+)\".*?\"display_name\":\"([^\"]*)\"");
-    // shortcut: cache memoire sans limite (quelques localites par session) ; a borner si l'usage grandit
+    private static final int MAX_CACHED = 500; // au-dela, on repart d'un cache vide
     private final Map<String, Optional<Place>> cache = new ConcurrentHashMap<>();
     private final PoliteHttp http;
     private final String country;
@@ -37,6 +37,7 @@ public class NominatimGeocoder implements Geocoder {
                 + URLEncoder.encode(locality.trim(), StandardCharsets.UTF_8));
         Matcher m = RESULT.matcher(body);
         Optional<Place> place = m.find() ? Optional.of(new Place(new Geo.Point(Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2))), m.group(3))) : Optional.empty();
+        if (cache.size() >= MAX_CACHED) cache.clear();
         cache.put(key, place);
         return place;
     }

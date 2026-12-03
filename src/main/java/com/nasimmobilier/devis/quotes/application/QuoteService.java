@@ -41,6 +41,9 @@ import java.util.Set;
 @Transactional
 public class QuoteService {
 
+    /** Bien au-dela d'un devis reel : borne la memoire et le temps d'export. */
+    static final int MAX_LINES = 1000;
+
     public record LineRequest(
             @Schema(description = "Materiau du catalogue : designation, unite et prix sont figes depuis le catalogue", example = "1") Long materialId,
             @Schema(description = "Obligatoire sans materialId", example = "Main d'oeuvre macon") @Size(max = 255) String designation,
@@ -64,7 +67,7 @@ public class QuoteService {
             @Schema(description = "Taxe par defaut des lignes sans taxCode ; defaut aucune") @Size(max = 30) String taxCode,
             @Schema(description = "Honoraires de suivi de chantier en % du sous-total (apres remise) ; defaut 0", example = "15") @DecimalMin("0") @DecimalMax("100") BigDecimal feesPercent,
             @Schema(description = "Interrupteur HT/TTC/taxes ; defaut : actif si une taxe est fournie. Inactif : aucun de ces termes et aucune taxe") Boolean showTaxes,
-            @Schema(description = "Obligatoire a la creation ; ignore en modification (utiliser les endpoints de lignes)") @Valid List<LineRequest> lines) {}
+            @Schema(description = "Obligatoire a la creation ; ignore en modification (utiliser les endpoints de lignes)") @Valid @Size(max = MAX_LINES) List<LineRequest> lines) {}
 
     public record QuantityRequest(@NotNull @DecimalMin("0.001") @Digits(integer = 12, fraction = 3) BigDecimal quantity) {}
 
@@ -178,6 +181,7 @@ public class QuoteService {
     public QuoteResponse addLine(Long id, LineRequest l, String defaultTaxCode, Long expectedVersion) {
         Quote q = find(id, expectedVersion);
         if (!q.isShowTaxes() && (given(defaultTaxCode) || given(l.taxCode()))) throw new BusinessRuleException(TAXES_OFF);
+        if (q.getLines().size() >= MAX_LINES) throw new BusinessRuleException("Une facture proforma ne peut pas depasser " + MAX_LINES + " lignes");
         q.addLine(spec(q.getSiteLocation(), l, defaultTaxCode, new HashMap<>()));
         return flushAndRespond(q);
     }

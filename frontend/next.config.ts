@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 // L'API Spring Boot (sans CORS) est appelee via ce proxy : le navigateur ne parle qu'a Next.js.
-const API_URL = process.env.API_URL ?? "http://localhost:8080";
+const API_URL = process.env.API_URL ?? "http://127.0.0.1:8080";
 
 const nextConfig: NextConfig = {
   // la prospection relit des sites tiers : le proxy /api doit patienter plus que les 30 s par defaut

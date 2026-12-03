@@ -3,6 +3,7 @@ package com.nasimmobilier.devis.documents.infrastructure;
 import com.nasimmobilier.devis.shared.BusinessRuleException;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
@@ -22,6 +23,7 @@ import java.util.List;
  * rien n'est actif : l'application demarre et fonctionne exactement comme avant.
  */
 @Component
+@Slf4j
 public class QuoteMailer {
 
     public record Attachment(String name, String contentType, byte[] data) {}
@@ -57,7 +59,9 @@ public class QuoteMailer {
             for (Attachment a : attachments) helper.addAttachment(a.name(), new ByteArrayResource(a.data()), a.contentType());
             s.send(message);
         } catch (MessagingException | MailException e) {
-            throw new BusinessRuleException("Envoi impossible : " + e.getMessage());
+            // le detail (serveur, compte SMTP) reste dans le journal
+            log.warn("Envoi d'e-mail impossible", e);
+            throw new BusinessRuleException("Envoi impossible : le serveur de messagerie ne répond pas ou a refusé le message");
         }
     }
 
