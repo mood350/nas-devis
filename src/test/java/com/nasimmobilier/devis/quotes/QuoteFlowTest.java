@@ -246,6 +246,14 @@ class QuoteFlowTest {
     }
 
     @Test
+    void emailSendingIsOptionalAndOffByDefault() throws Exception {
+        // sans serveur SMTP configure : rien ne change, le bouton est masque et l'envoi refuse proprement
+        mvc.perform(get("/api/email-status")).andExpect(jsonPath("$.enabled").value(false));
+        mvc.perform(post("/api/quotes/1/email").contentType(MediaType.APPLICATION_JSON).content("{\"to\":\"client@exemple.com\"}"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("non configuré")));
+    }
+
+    @Test
     void taxTermsCanBeSwitchedOnAndOff() throws Exception {
         String code = "T18-" + uid();
         create("/api/tax-rates", "{\"code\":\"" + code + "\",\"label\":\"TVA test\",\"ratePercent\":18}");

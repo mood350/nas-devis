@@ -158,11 +158,15 @@ Tout est sous `/api`. Les listes sont paginées : `page`, `size` (1 à 100), `so
 
 ---
 
+## Envoi par e-mail (facultatif)
+
+Une facture proforma **émise** peut être envoyée au client depuis l'écran (bouton « Envoyer au client ») ou par `POST /api/quotes/{id}/email` (`to`, `formats` : `pdf` par défaut, `docx`, `xlsx`). L'objet et le message sont fixes et les envois limités à 30 par heure : l'API n'a pas d'authentification. C'est **totalement optionnel** : sans serveur SMTP configuré, le bouton n'apparaît pas et l'application fonctionne comme avant. Pour l'activer, définissez dans `.env` : `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` (voir `.env.example`) et `MAIL_FROM` (expéditeur).
+
 ## Prospection (annonces autour d'une localité)
 
-La page **Prospection** rassemble les annonces de maisons, appartements, chambres… des sites branchés (aujourd'hui **CoinAfrique Togo**), autour d'une localité et d'un périmètre en km.
+La page **Prospection** rassemble les annonces de maisons, appartements, chambres… des sites branchés (aujourd'hui **CoinAfrique Togo**, **Togo Immobilier**, **Loger Togo** et **immooz Togo**), autour d'une localité et d'un périmètre en km.
 - `POST /api/prospection/search` : `locality`, `radiusKm`, `categories`, `offer` (`LOCATION` / `VENTE`), `refresh` (relit les sites avant de répondre : lent, quelques dizaines de secondes).
-- Le centre vient d'OpenStreetMap (Nominatim) ; les quartiers voisins aussi (Overpass). Les sites ne donnent que la **ville** : le quartier est lu dans le **texte** de l'annonce, donc le périmètre est approximatif. Les annonces qui ne citent aucun quartier du périmètre sont comptées (`unlocated`), pas affichées. Une annonce lue il y a plus de 30 jours n'est plus proposée (elle est peut-être déjà louée).
+- Le centre vient d'OpenStreetMap (Nominatim) ; les quartiers voisins aussi (Overpass). Seul **Loger Togo** donne la **position exacte** des annonces ; les autres ne donnent que la **ville** : le quartier est lu dans le **texte** de l'annonce (ou son champ « quartier »), donc le périmètre est approximatif. Les annonces qui ne citent aucun quartier du périmètre sont comptées (`unlocated`), pas affichées. Une annonce disparue des listes depuis plus de 30 jours n'est plus proposée (elle est sans doute déjà louée).
 - Politesse : seules les pages autorisées par le `robots.txt` du site sont lues, avec une requête à la fois et une pause entre elles. Seuls le lien, le titre, le prix, une vignette et le début du texte sont gardés.
 - Ajouter un site = une classe qui implémente `ListingSource` (voir `CoinAfriqueSource`).
 
