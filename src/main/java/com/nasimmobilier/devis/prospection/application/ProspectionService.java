@@ -37,7 +37,7 @@ import java.util.Set;
 public class ProspectionService {
 
     private static final java.util.regex.Pattern RENT = java.util.regex.Pattern.compile("(?i)\\b(locat\\w*|louer|loue|loyer)\\b");
-    private static final java.util.regex.Pattern SALE = java.util.regex.Pattern.compile("(?i)\\b(vend\\w*|vente)\\b");
+    private static final java.util.regex.Pattern SALE = java.util.regex.Pattern.compile("(?i)\\b(vendre|vends?|vendu\\w*|vente\\w*)\\b");
     private static final int PAGES_PER_CATEGORY = 2, MAX_HITS = 200, FRESH_DAYS = 30;
 
     public record SearchRequest(
@@ -48,9 +48,9 @@ public class ProspectionService {
             @Schema(description = "Vrai : relit d'abord les sites ; faux : cherche seulement dans les annonces deja gardees") Boolean refresh,
             @Schema(description = "Nombre maximum de nouvelles annonces lues par site ; defaut 20") @Min(1) @Max(100) Integer maxNew) {}
 
-    /** matchedPlace : quartier retrouve dans le texte de l'annonce. */
+    /** matchedPlace : quartier retrouve dans le texte de l'annonce (nul si la position vient du site). */
     public record Hit(Long id, String source, String url, String title, BigDecimal price, String offer, String category, String location,
-                      String matchedPlace, double distanceKm, String imageUrl, LocalDateTime scrapedAt) {}
+                      String matchedPlace, double distanceKm, String pricePeriod, String imageUrl, LocalDateTime scrapedAt) {}
 
     /** unlocated : annonces gardees dont aucun quartier du perimetre n'est cite (donc ni retenues ni ecartees avec certitude). */
     public record SearchResponse(double centerLat, double centerLng, String centerLabel, int scanned, int added, int unlocated,
@@ -58,7 +58,10 @@ public class ProspectionService {
 
     public record Category(String slug, String label) {}
 
-    private static final List<String> HOUSING = List.of("appartements", "appartements-meubles", "villas", "chambres");
+    private static final List<String> HOUSING = List.of("appartements", "villas", "chambres");
+
+    /** Duree maximale d'une actualisation (l'ecran abandonne apres 3 minutes) ; modifiable par les tests. */
+    long budgetMs = 120_000;
 
     private final List<ListingSource> sources;
     private final Geocoder geocoder;
@@ -80,12 +83,14 @@ public class ProspectionService {
         }
         double radius = r.radiusKm() != null ? r.radiusKm() : 5;
         List<String> categories = r.categories() == null || r.categories().isEmpty() ? HOUSING : r.categories();
-        Run run = new Run();
-        if (Boolean.TRUE.equals(r.refresh()))
+        Run run = new Run(System.currentTimeMillis() + budgetMs);
+        if (Boolean.TRUE.equals(r.refresh())) {
             for (ListingSource s : sources) refresh(s, categories, r.maxNew() != null ? r.maxNew() : 20, run);
+            repository.deleteOlderThan(LocalDateTime.now().minusDays(FRESH_DAYS)); // apres la lecture : seules les annonces disparues des listes vieillissent
+        }
 
         Geo.Point c = center.point();
-        List<Hit> hits = new ArrayList<>();
+        List<Hit> hits = new ArrayList<>(byPosition(c, radius, categories, r.offer()));
         List<PlaceFinder.Place> places = new ArrayList<>(List.of(new PlaceFinder.Place(r.locality(), c))); // la localite saisie compte comme quartier du centre
         try {
             places.addAll(placeFinder.around(c, radius));
@@ -94,17 +99,31 @@ public class ProspectionService {
         }
         int unlocated = byText(places, c, radius, categories, r.offer(), hits);
         hits.sort(Comparator.comparingDouble(Hit::distanceKm));
-        return new SearchResponse(c.lat(), c.lng(), center.label(), run.scanned, run.added, unlocated, run.errors, hits.stream().limit(MAX_HITS).toList());
+        // la meme annonce publiee sur plusieurs sites (meme titre, meme prix) : on garde le site de la plus proche. Sur un meme
+        // site, deux titres identiques sont deux annonces (« Chambre salon » a 10 000 existe chez plusieurs vendeurs)
+        Map<String, String> firstSite = new java.util.HashMap<>();
+        List<Hit> unique = hits.stream().filter(h -> h.source().equals(firstSite.computeIfAbsent(normalize(h.title()) + "|" + h.price(), k -> h.source())))
+                .limit(MAX_HITS).toList();
+        return new SearchResponse(c.lat(), c.lng(), center.label(), run.scanned, run.added, unlocated, run.errors, unique);
     }
 
-    /** Une annonce vue il y a plus de FRESH_DAYS jours est peut-etre deja louee ou retiree : on ne la propose plus. */
+    /** Une annonce disparue des listes depuis plus de FRESH_DAYS jours est sans doute louee ou retiree : on ne la propose plus. */
     private static boolean wanted(ProspectListing l, List<String> categories, String offer) {
         return categories.contains(l.getCategory()) && (offer == null || offer.equals(l.getOffer()))
                 && l.getScrapedAt().isAfter(LocalDateTime.now().minusDays(FRESH_DAYS));
     }
 
+    /** Annonces dont le site donne la position exacte : boite englobante (carre) puis disque. */
+    private List<Hit> byPosition(Geo.Point c, double radius, List<String> categories, String offer) {
+        double dLat = radius / 111.0, dLng = radius / (111.0 * Math.max(0.01, Math.cos(Math.toRadians(c.lat()))));
+        return repository.findByLatitudeBetweenAndLongitudeBetween(c.lat() - dLat, c.lat() + dLat, c.lng() - dLng, c.lng() + dLng).stream()
+                .filter(l -> wanted(l, categories, offer))
+                .map(l -> hit(l, null, Geo.distanceKm(c, new Geo.Point(l.getLatitude(), l.getLongitude()))))
+                .filter(h -> h.distanceKm() <= radius).toList();
+    }
+
     /**
-     * Les sites donnent la ville, pas le quartier : on cherche, dans le texte de chaque annonce, le nom d'un quartier du perimetre.
+     * Annonces sans position exacte : les sites donnent la ville, pas le quartier : on cherche, dans le texte de chaque annonce, le nom d'un quartier du perimetre.
      * Plusieurs quartiers cites : le plus proche du centre. Renvoie le nombre d'annonces ou aucun quartier du perimetre n'est cite.
      */
     // shortcut: charge toutes les annonces a chaque recherche ; a passer en requete SQL si elles depassent quelques milliers
@@ -112,7 +131,7 @@ public class ProspectionService {
         List<Map.Entry<String, PlaceFinder.Place>> named = places.stream().map(p -> Map.entry(normalize(p.name()), p)).filter(e -> e.getKey().length() >= 3).toList();
         int unlocated = 0;
         for (ProspectListing l : repository.findAll()) {
-            if (!wanted(l, categories, offer)) continue;
+            if (l.getLatitude() != null || !wanted(l, categories, offer)) continue; // celles qui ont une position sont traitees par byPosition
             String text = " " + normalize(l.getTitle() + " " + (l.getDescription() == null ? "" : l.getDescription())) + " ";
             PlaceFinder.Place best = null;
             double bestKm = Double.MAX_VALUE;
@@ -131,7 +150,7 @@ public class ProspectionService {
 
     private static Hit hit(ProspectListing l, String place, double km) {
         return new Hit(l.getId(), l.getSource(), l.getUrl(), l.getTitle(), l.getPrice(), l.getOffer(), l.getCategory(), l.getLocation(), place,
-                Math.round(km * 10) / 10.0, l.getImageUrl(), l.getScrapedAt());
+                Math.round(km * 10) / 10.0, l.getPricePeriod(), l.getImageUrl(), l.getScrapedAt());
     }
 
     /** Minuscules, sans accents, mots separes par un seul espace : « Hédzranawoé » et « hedzranawoe » se valent. */
@@ -141,11 +160,27 @@ public class ProspectionService {
 
     private static final class Run {
         int scanned, added;
+        final long deadline;
+        private boolean interrupted;
         final List<String> errors = new ArrayList<>();
+
+        Run(long deadline) {
+            this.deadline = deadline;
+        }
+
+        /** Delai depasse : on rend ce qui est lu (signale une seule fois) ; la prochaine actualisation reprend la suite. */
+        boolean late() {
+            if (System.currentTimeMillis() < deadline) return false;
+            if (!interrupted) { // ajoute meme si la liste des erreurs est pleine
+                interrupted = true;
+                errors.add("Lecture interrompue (delai atteint) : relancez l'actualisation pour lire la suite");
+            }
+            return true;
+        }
 
         void error(String message) {
             log.warn("Prospection : {}", message);
-            if (errors.size() < 10) errors.add(message);
+            if (errors.size() < 10 && !errors.contains(message)) errors.add(message);
         }
     }
 
@@ -154,43 +189,52 @@ public class ProspectionService {
         int budget = maxNew;
         for (String category : categories) {
             if (!source.categories().containsKey(category) || budget <= 0) continue;
+            if (run.late()) return;
             List<Card> cards;
             try {
                 cards = source.cards(category, PAGES_PER_CATEGORY);
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) { // une page illisible ne doit pas arreter les autres
                 run.error(source.name() + " / " + category + " : " + e.getMessage());
                 continue;
             }
             run.scanned += cards.size();
             Set<String> known = Set.copyOf(repository.existingUrls(cards.stream().map(Card::url).toList()));
+            if (!known.isEmpty()) repository.markSeen(known, LocalDateTime.now());
             for (Card card : cards) {
                 if (known.contains(card.url())) continue;
-                if (budget-- <= 0) break;
+                if (budget-- <= 0 || run.late()) break;
                 try {
                     Detail d = source.detail(card).orElse(new Detail(""));
-                    if (d.description().isBlank()) continue; // page incomplete : non gardee, relue a la prochaine actualisation
-                    repository.save(listing(source.name(), card, d));
+                    if (d.description().isBlank()) { // page incomplete : non gardee, relue a la prochaine actualisation
+                        run.error(source.name() + " : des pages d'annonces sont sans texte exploitable (le site a peut-être changé)");
+                        continue;
+                    }
+                    repository.save(listing(source, card, d));
                     run.added++;
-                } catch (IOException e) {
-                    run.error(source.name() + " : " + e.getMessage());
                 } catch (org.springframework.dao.DataIntegrityViolationException e) {
                     // meme annonce enregistree en parallele par une autre prospection : rien a faire
+                } catch (IOException | RuntimeException e) { // un prix ou une adresse inattendus dans UNE annonce : on la saute, pas toute la lecture
+                    run.error(source.name() + " : " + e);
                 }
             }
         }
     }
 
-    private static ProspectListing listing(String source, Card card, Detail d) {
+    private static ProspectListing listing(ListingSource source, Card card, Detail d) {
         ProspectListing l = new ProspectListing();
-        l.setSource(source);
+        l.setSource(source.name());
         l.setUrl(cut(card.url(), 500));
-        l.setTitle(cut(card.title(), 300));
-        l.setPrice(card.price());
+        l.setTitle(cut(d.title() != null ? d.title() : card.title(), 300));
+        l.setPrice(card.price() != null ? card.price() : d.price());
         l.setCategory(card.category());
         l.setLocation(cut(card.location(), 200));
-        l.setImageUrl(cut(card.imageUrl(), 500));
+        l.setImageUrl(cut(safeImage(card.imageUrl() != null ? card.imageUrl() : d.imageUrl(), source.imageHosts()), 500));
+        l.setLatitude(d.latitude());
+        l.setLongitude(d.longitude());
+        l.setPricePeriod(d.pricePeriod());
         l.setDescription(cut(d.description(), 1000));
-        l.setOffer(offer(card.title() + " " + d.description()));
+        String declared = source.siteOffer(card, d);
+        l.setOffer(declared != null ? declared : offer(card.title() + " " + d.description()));
         return l;
     }
 
@@ -201,6 +245,19 @@ public class ProspectionService {
         boolean r = rent.find(), s = sale.find();
         if (r && s) return rent.start() <= sale.start() ? "LOCATION" : "VENTE";
         return r ? "LOCATION" : s ? "VENTE" : null;
+    }
+
+    /** Une photo n'est gardee que si elle est en https chez le site lui-meme : l'auteur d'une annonce ne choisit pas ce que notre navigateur charge. */
+    static String safeImage(String url, Set<String> hosts) {
+        if (url == null) return null;
+        try {
+            java.net.URI u = java.net.URI.create(url);
+            if ("https".equals(u.getScheme()) && hosts.contains(u.getHost())) return url;
+            if (!url.isBlank()) log.warn("Photo ecartee (serveur non reconnu, le site a peut-etre change d'hebergeur) : {}", u.getHost());
+            return null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static String cut(String s, int max) {

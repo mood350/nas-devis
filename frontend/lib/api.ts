@@ -62,6 +62,7 @@ export type ProspectHit = {
   location: string | null;
   matchedPlace: string | null;
   distanceKm: number;
+  pricePeriod: string | null;
   imageUrl: string | null;
   scrapedAt: string;
 };

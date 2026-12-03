@@ -57,10 +57,11 @@ class ProspectionTest {
                 public Map<String, String> categories() { return Map.of("appartements", "Appartements", "villas", "Villas"); }
                 public List<Card> cards(String category, int pages) {
                     if (!category.equals("appartements")) return List.of();
-                    return List.of(card("kegue", "Location appartement"), card("quartier", "Appartement"), card("baguida", "Appartement à vendre"), card("inconnu", "Appartement"));
+                    return List.of(card("kegue", "Location appartement"), card("exact", "Appartement avec position"), card("quartier", "Appartement"), card("baguida", "Appartement à vendre"), card("inconnu", "Appartement"));
                 }
                 public Optional<Detail> detail(Card c) {
                     return Optional.of(switch (c.url()) {
+                        case "https://faux.test/exact" -> new Detail("Appartement bien placé", null, null, null, 6.175, 1.23, null); // position exacte, ~0,6 km
                         case "https://faux.test/kegue" -> new Detail("Bel appartement à Kégué");                    // le centre saisi
                         case "https://faux.test/quartier" -> new Detail("À louer, quartier HEDZRANAWOE route");     // accents et casse ignorés
                         case "https://faux.test/baguida" -> new Detail("Villa à vendre à Baguida");
@@ -101,17 +102,20 @@ class ProspectionTest {
         // 1re lecture : 4 annonces ; 5 km autour de Kégué : le centre cité (0 km) + Hédzranawoé (1,1 km) ; Baguida (25 km) et « inconnu » hors périmètre
         mvc.perform(post("/api/prospection/search").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"locality\":\"Kegué\",\"radiusKm\":5,\"refresh\":true}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.scanned").value(4)).andExpect(jsonPath("$.added").value(4))
-                .andExpect(jsonPath("$.hits.length()").value(2)).andExpect(jsonPath("$.unlocated").value(2)) // « baguida » et « inconnu » : aucun quartier du périmètre
+                .andExpect(status().isOk()).andExpect(jsonPath("$.scanned").value(5)).andExpect(jsonPath("$.added").value(5))
+                .andExpect(jsonPath("$.hits.length()").value(3)).andExpect(jsonPath("$.unlocated").value(2)) // « baguida » et « inconnu » : aucun quartier du périmètre
                 .andExpect(jsonPath("$.hits[0].url").value("https://faux.test/kegue")).andExpect(jsonPath("$.hits[0].offer").value("LOCATION"))
                 .andExpect(jsonPath("$.hits[0].matchedPlace").value("Kegué")).andExpect(jsonPath("$.hits[0].distanceKm").value(0.0))
-                .andExpect(jsonPath("$.hits[1].url").value("https://faux.test/quartier")).andExpect(jsonPath("$.hits[1].matchedPlace").value("Hédzranawoé"))
-                .andExpect(jsonPath("$.hits[1].distanceKm").value(org.hamcrest.Matchers.closeTo(1.1, 0.2)));
+                .andExpect(jsonPath("$.hits[1].url").value("https://faux.test/exact")).andExpect(jsonPath("$.hits[1].matchedPlace").doesNotExist())
+                .andExpect(jsonPath("$.hits[2].url").value("https://faux.test/quartier")).andExpect(jsonPath("$.hits[2].matchedPlace").value("Hédzranawoé"))
+                .andExpect(jsonPath("$.hits[2].distanceKm").value(org.hamcrest.Matchers.closeTo(1.1, 0.2)));
+        // l'actualisation a purgé l'annonce de 40 jours
+        org.junit.jupiter.api.Assertions.assertTrue(listings.findAll().stream().noneMatch(l -> l.getUrl().equals("https://faux.test/vieux")));
         // 2e lecture : rien de nouveau ; 50 km ramène Baguida (VENTE), triée en dernier
         mvc.perform(post("/api/prospection/search").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"locality\":\"Kegué\",\"radiusKm\":50,\"refresh\":true}"))
-                .andExpect(jsonPath("$.added").value(0)).andExpect(jsonPath("$.hits.length()").value(3))
-                .andExpect(jsonPath("$.hits[2].matchedPlace").value("Baguida")).andExpect(jsonPath("$.hits[2].offer").value("VENTE"));
+                .andExpect(jsonPath("$.added").value(0)).andExpect(jsonPath("$.hits.length()").value(4))
+                .andExpect(jsonPath("$.hits[3].matchedPlace").value("Baguida")).andExpect(jsonPath("$.hits[3].offer").value("VENTE"));
         // filtre d'offre, sans relire les sites
         mvc.perform(post("/api/prospection/search").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"locality\":\"Kegué\",\"radiusKm\":50,\"offer\":\"VENTE\"}"))
