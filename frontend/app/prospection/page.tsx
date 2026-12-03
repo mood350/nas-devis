@@ -6,7 +6,7 @@ import { api, errorMessage, fmtDate, money, type ProspectResult } from "@/lib/ap
 import { useLoad } from "@/lib/use-load";
 import { Badge, btn, btnGhost, Card, Empty, ErrorBox, Field, input, Title } from "@/components/ui";
 
-const DEFAULT_CATEGORIES = ["appartements", "appartements-meubles", "villas", "chambres"];
+const DEFAULT_CATEGORIES = ["appartements", "villas", "chambres"];
 const RADIUS = [1, 2, 5, 10, 20, 50];
 
 export default function Prospection() {
@@ -114,10 +114,10 @@ export default function Prospection() {
                       {h.offer && <Badge tone={h.offer === "LOCATION" ? "green" : "amber"}>{h.offer === "LOCATION" ? "À louer" : "À vendre"}</Badge>}
                     </div>
                     <div className="line-clamp-2 text-sm font-semibold text-stone-900">{h.title}</div>
-                    <div className="text-sm font-bold text-brand-800">{h.price != null ? `${money(h.price)} FCFA` : "Prix non indiqué"}</div>
+                    <div className="text-sm font-bold text-brand-800">{h.price != null ? `${money(h.price)} FCFA${h.pricePeriod ? ` / ${h.pricePeriod}` : ""}` : "Prix non indiqué"}</div>
                     <div className="flex items-center justify-between text-xs text-stone-500">
                       <span className="inline-flex items-center gap-1">
-                        <MapPin className="size-3.5" /> {h.matchedPlace ? `Quartier cité : ${h.matchedPlace}` : (h.location ?? "")} · {h.distanceKm} km
+                        <MapPin className="size-3.5" /> {h.matchedPlace ? `Quartier cité : ${h.matchedPlace}` : (h.location || "position du site")} · {h.distanceKm} km
                       </span>
                       <span className="inline-flex items-center gap-1">
                         vu le {fmtDate(h.scrapedAt)} <ExternalLink className="size-3.5" />

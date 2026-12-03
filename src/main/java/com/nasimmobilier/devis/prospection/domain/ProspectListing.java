@@ -35,8 +35,14 @@ public class ProspectListing {
     /** Debut du texte de l'annonce : le quartier y est cite (« Quartier : Kegué »). */
     @Column(length = 1000)
     private String description;
+    /** Position exacte donnee par le site ; nulle pour les sites qui ne donnent que la ville. */
+    private Double latitude;
+    private Double longitude;
+    /** « jour » ou « mois » quand le prix n'est pas un prix mensuel ; nul sinon. */
+    @Column(length = 10)
+    private String pricePeriod;
     @Column(length = 500)
     private String imageUrl;
     @Column(nullable = false)
-    private LocalDateTime scrapedAt = LocalDateTime.now();
+    private LocalDateTime scrapedAt = LocalDateTime.now(); // derniere fois vue dans les listes du site
 }

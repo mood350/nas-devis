@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * CoinAfrique Togo. Seules les pages /categorie/ et /annonce/ sont lues : ce sont celles que son robots.txt autorise
@@ -27,32 +28,41 @@ public class CoinAfriqueSource implements ListingSource {
 
     private final PoliteHttp http;
 
+    /** Categorie proposee -> rubriques du site (les appartements meubles sont des appartements pour l'utilisateur). */
+    private static final Map<String, List<String>> SLUGS = new LinkedHashMap<>();
+    private static final Map<String, String> LABELS = new LinkedHashMap<>();
+
+    static {
+        SLUGS.put("appartements", List.of("appartements", "appartements-meubles"));
+        SLUGS.put("villas", List.of("villas"));
+        SLUGS.put("chambres", List.of("chambres"));
+        SLUGS.put("bureaux-et-commerces", List.of("bureaux-et-commerces"));
+        SLUGS.put("terrains", List.of("terrains"));
+        LABELS.put("appartements", "Appartements");
+        LABELS.put("villas", "Villas");
+        LABELS.put("chambres", "Chambres");
+        LABELS.put("bureaux-et-commerces", "Bureaux et commerces");
+        LABELS.put("terrains", "Terrains");
+    }
+
     @Override
     public String name() {
         return "CoinAfrique";
     }
 
     @Override
+    public Set<String> imageHosts() {
+        return Set.of("images.coinafrique.com");
+    }
+
+    @Override
     public Map<String, String> categories() {
-        Map<String, String> c = new LinkedHashMap<>();
-        c.put("appartements", "Appartements");
-        c.put("appartements-meubles", "Appartements meublés");
-        c.put("villas", "Villas");
-        c.put("chambres", "Chambres");
-        c.put("bureaux-et-commerces", "Bureaux et commerces");
-        c.put("terrains", "Terrains");
-        return c;
+        return LABELS;
     }
 
     @Override
     public List<Card> cards(String category, int pages) throws IOException {
-        List<Card> all = new ArrayList<>();
-        for (int p = 1; p <= pages; p++) {
-            List<Card> page = parseCards(http.get(BASE + "/categorie/" + category + (p > 1 ? "?page=" + p : "")), category);
-            all.addAll(page);
-            if (page.isEmpty()) break;
-        }
-        return all;
+        return Pages.crawl(http, SLUGS.get(category).stream().map(s -> BASE + "/categorie/" + s).toList(), pages, 1, html -> parseCards(html, category));
     }
 
     @Override
@@ -66,10 +76,10 @@ public class CoinAfriqueSource implements ListingSource {
             Element link = c.selectFirst("a.ad__card-image");
             Element title = c.selectFirst(".ad__card-description a");
             if (link == null || title == null || !link.absUrl("href").startsWith(BASE + "/annonce/")) continue; // jamais un lien vers un autre hote (SSRF)
-            String digits = text(c.selectFirst(".ad__card-price")).replaceAll("[^0-9]", "");
+            String digits = Pages.text(c.selectFirst(".ad__card-price")).replaceAll("[^0-9]", "");
             Element img = c.selectFirst("img.ad__card-img");
             cards.add(new Card(link.absUrl("href"), title.text().trim(), digits.isEmpty() ? null : new BigDecimal(digits),
-                    text(c.selectFirst(".ad__card-location span")), img == null ? null : img.absUrl("src"), category));
+                    Pages.text(c.selectFirst(".ad__card-location span")), img == null ? null : img.absUrl("src"), category));
         }
         return cards;
     }
@@ -81,9 +91,5 @@ public class CoinAfriqueSource implements ListingSource {
     static Detail parseDetail(String html) {
         Element og = Jsoup.parse(html).selectFirst("meta[property=og:description]");
         return new Detail(og == null ? "" : og.attr("content"));
-    }
-
-    private static String text(Element e) {
-        return e == null ? "" : e.text().trim();
     }
 }
