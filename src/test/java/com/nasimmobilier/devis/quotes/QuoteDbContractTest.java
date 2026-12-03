@@ -59,14 +59,14 @@ abstract class QuoteDbContractTest {
     }
 
     private static QuoteRequest manualQuote(String client) {
-        return new QuoteRequest(client, null, "Projet", "Lomé", null, null, null, null, null,
-                List.of(new LineRequest(null, "Main d'œuvre", "f", new BigDecimal("2"), new BigDecimal("1500"), null)));
+        return new QuoteRequest(client, null, "Projet", "Lomé", null, null, null, null, null, null, null,
+                List.of(new LineRequest(null, "Main d'œuvre", "f", new BigDecimal("2"), new BigDecimal("1500"), null, null, null, null)));
     }
 
     private long materialWithObservations(String... prices) {
         long cat = categories.create(new CategoryRequest("c-" + uid())).id();
         long unit = units.create(new UnitRequest("u" + uid(), "unit")).id();
-        long mat = materials.create(new MaterialRequest("R-" + uid(), "Matériau", cat, unit, "C1", true)).id();
+        long mat = materials.create(new MaterialRequest("R-" + uid(), "Matériau", cat, unit, "C1", null, true, null)).id();
         for (String p : prices) {
             long sup = suppliers.create(new SupplierRequest("S-" + uid(), null, null, null)).id();
             long obs = observations.create(new ObservationRequest(mat, sup, "Lomé", null, new BigDecimal(p), LocalDate.now(),
@@ -104,9 +104,9 @@ abstract class QuoteDbContractTest {
     void failedCreationRollsBackQuoteAndLines() {
         long quotesBefore = jdbc.queryForObject("select count(*) from quotes", Long.class);
         long linesBefore = jdbc.queryForObject("select count(*) from quote_lines", Long.class);
-        QuoteRequest bad = new QuoteRequest("rollback", null, "P", "Lomé", null, null, null, null, null,
-                List.of(new LineRequest(null, "ok", "u", BigDecimal.ONE, BigDecimal.TEN, null),
-                        new LineRequest(999_999L, null, null, BigDecimal.ONE, null, null)));
+        QuoteRequest bad = new QuoteRequest("rollback", null, "P", "Lomé", null, null, null, null, null, null, null,
+                List.of(new LineRequest(null, "ok", "u", BigDecimal.ONE, BigDecimal.TEN, null, null, null, null),
+                        new LineRequest(999_999L, null, null, BigDecimal.ONE, null, null, null, null, null)));
         assertThrows(NotFoundException.class, () -> quotes.create(bad));
         assertEquals(quotesBefore, jdbc.queryForObject("select count(*) from quotes", Long.class));
         assertEquals(linesBefore, jdbc.queryForObject("select count(*) from quote_lines", Long.class));
@@ -137,8 +137,8 @@ abstract class QuoteDbContractTest {
     @Test
     void snapshotsAreStoredInSqlAndSurviveCatalogAndPriceChanges() {
         long mat = materialWithObservations("4800", "5000", "5200");
-        QuoteResponse q = quotes.create(new QuoteRequest("snap", null, "P", "Lomé", null, null, null, null, null,
-                List.of(new LineRequest(mat, null, null, new BigDecimal("3"), null, null))));
+        QuoteResponse q = quotes.create(new QuoteRequest("snap", null, "P", "Lomé", null, null, null, null, null, null, null,
+                List.of(new LineRequest(mat, null, null, new BigDecimal("3"), null, null, null, null, null))));
         Map<String, Object> row = jdbc.queryForMap("select designation, unit_price, line_total, price_source, price_confidence, price_basis from quote_lines where quote_id = ?", q.id());
         assertEquals("Matériau", row.get("designation"));
         assertEquals(0, new BigDecimal("5000").compareTo((BigDecimal) row.get("unit_price")));
@@ -146,7 +146,7 @@ abstract class QuoteDbContractTest {
         assertEquals("CATALOG", row.get("price_source"));
         assertNotNull(row.get("price_basis"));
 
-        materials.update(mat, new MaterialRequest("R-" + uid(), "Renommé", materials.get(mat).categoryId(), materials.get(mat).unitId(), "C1", true));
+        materials.update(mat, new MaterialRequest("R-" + uid(), "Renommé", materials.get(mat).categoryId(), materials.get(mat).unitId(), "C1", null, true, null));
         long sup = suppliers.create(new SupplierRequest("S-" + uid(), null, null, null)).id();
         for (int i = 0; i < 3; i++)
             observations.validate(observations.create(new ObservationRequest(mat, sup, "Lomé", null, new BigDecimal("99999"), LocalDate.now(), null, "C1", "t")).id());
@@ -172,8 +172,8 @@ abstract class QuoteDbContractTest {
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
                 "insert into quote_lines (quote_id, line_order, designation, unit_label, quantity, unit_price, line_total, price_source, demo_price) values (?, 9, 'x', 'u', 0, 1, 0, 'MANUAL', false)", id));
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
-                "insert into price_observations (material_id, locality, sale_unit_id, unit_price, observed_on, source_type, status, demo, created_at) "
-                        + "select m.id, 'x', m.unit_id, -1, current_date, 'COMMERCIAL', 'PENDING', false, current_timestamp from materials m fetch first 1 rows only"));
+                "insert into price_observations (material_id, locality, locality_key, sale_unit_id, unit_price, observed_on, source_type, status, demo, created_at) "
+                        + "select m.id, 'x', 'x', m.unit_id, -1, current_date, 'COMMERCIAL', 'PENDING', false, current_timestamp from materials m fetch first 1 rows only"));
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("update quotes set discount_percent = 150 where id = ?", id));
         String other = quotes.create(manualQuote("other")).number();
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("update quotes set quote_number = ? where id = ?", other, id));

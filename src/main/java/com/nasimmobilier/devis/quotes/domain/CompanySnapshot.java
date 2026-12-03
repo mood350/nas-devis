@@ -25,4 +25,8 @@ public class CompanySnapshot {
     private String companyEmail;
     @Column(name = "company_nif", nullable = false)
     private String companyNif;
+    @Column(name = "company_rccm", nullable = false)
+    private String companyRccm;
+    @Column(name = "company_payment", nullable = false, length = 1000)
+    private String companyPayment;
 }
