@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, FileDown, FileSpreadsheet, FileText, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileDown, FileSpreadsheet, FileText, Mail, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
@@ -42,6 +42,11 @@ export function QuoteDetail() {
   const [forfait, setForfait] = useState({ kind: "LABOUR", amount: "" });
   const [header, setHeader] = useState<Record<string, string>>({});
   const [editHeader, setEditHeader] = useState(false);
+  // envoi par e-mail : facultatif, le bouton n'existe que si le serveur a un SMTP configure
+  const mailStatus = useLoad(() => api<{ enabled: boolean }>("/email-status"), []);
+  const [mailOpen, setMailOpen] = useState(false);
+  const [mailBusy, setMailBusy] = useState(false);
+  const [mail, setMail] = useState({ to: "", docx: false, xlsx: false });
   const taxes = useLoad(() => api<Page<Row>>("/tax-rates?size=100"), []);
   const validTaxes = (taxes.data?.content ?? []).filter((t) => t.validated);
 
@@ -134,6 +139,11 @@ export function QuoteDetail() {
           <a className={btnGhost} href={`/api/quotes/${q.id}/xlsx`}>
             <FileSpreadsheet className="size-4" /> Excel
           </a>
+          {mailStatus.data?.enabled && !draft && (
+            <button className={btnGhost} onClick={() => setMailOpen(!mailOpen)}>
+              <Mail className="size-4" /> Envoyer au client
+            </button>
+          )}
           {(
             <>
               <button className={btnGhost} onClick={() => setEditHeader(!editHeader)}>
@@ -167,6 +177,44 @@ export function QuoteDetail() {
       <div className="mx-auto max-w-4xl">
         <ErrorBox error={error} />
         <Ok message={ok} />
+        {mailOpen && (
+          <form
+            className="mb-6 grid gap-4 rounded-xl border border-brand-200 bg-brand-50/50 p-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setMailBusy(true);
+              setError(null);
+              api<void>(`/quotes/${q.id}/email`, {
+                body: { to: mail.to.trim(), formats: ["pdf", ...(mail.docx ? ["docx"] : []), ...(mail.xlsx ? ["xlsx"] : [])] },
+              })
+                .then(() => {
+                  setOk(`Facture proforma envoyée à ${mail.to.trim()}.`);
+                  setMailOpen(false);
+                })
+                .catch((err) => setError(errorMessage(err)))
+                .finally(() => setMailBusy(false));
+            }}
+          >
+            <Field label="E-mail du client *" hint="Un message court et fixe accompagne le document.">
+              <input className={input} type="email" required placeholder="client@exemple.com" value={mail.to} onChange={(e) => setMail({ ...mail, to: e.target.value })} />
+            </Field>
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              <span className="text-stone-500">Pièces jointes : PDF</span>
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={mail.docx} onChange={(e) => setMail({ ...mail, docx: e.target.checked })} /> Word
+              </label>
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={mail.xlsx} onChange={(e) => setMail({ ...mail, xlsx: e.target.checked })} /> Excel
+              </label>
+              <button className={`${btn} ml-auto`} disabled={mailBusy}>
+                {mailBusy ? "Envoi…" : "Envoyer"}
+              </button>
+              <button type="button" className={btnGhost} onClick={() => setMailOpen(false)}>
+                Annuler
+              </button>
+            </div>
+          </form>
+        )}
         {editHeader && (
           <form
             className="mb-6 grid gap-4 rounded-xl border border-brand-200 bg-brand-50/50 p-5 sm:grid-cols-2"
