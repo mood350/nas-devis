@@ -112,7 +112,7 @@
     <tr class="grand"><td th:text="${quote.showTaxes ? 'TOTAL GÉNÉRAL TTC' : 'TOTAL GÉNÉRAL'}">TOTAL GÉNÉRAL TTC</td><td class="r" th:text="${#numbers.formatDecimal(quote.totalTtc, 1, 'WHITESPACE', 2, 'COMMA')} + ' FCFA'">0 FCFA</td></tr>
 </table>
 
-<div class="words">Arrêtée la présente facture proforma à la somme de : <b th:text="${quote.totalInWords} + ' francs CFA'">zéro</b>.</div>
+<div class="words">Arrêtée la présente facture proforma à la somme de : <b th:text="${quote.totalInWords}">zéro</b>.</div>
 
 <div th:if="${!quote.recap.isEmpty()}" style="margin-top: 14px; page-break-inside: avoid;">
     <b>RÉCAPITULATIF</b>

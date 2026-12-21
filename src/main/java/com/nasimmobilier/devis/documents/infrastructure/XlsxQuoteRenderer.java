@@ -79,6 +79,7 @@ public class XlsxQuoteRenderer {
                     b.text(r, 0, x.number(), null);
                     switch (x.kind()) {
                         case "BLOCK_TITLE" -> {
+                            purchases.clear();
                             b.text(r, 1, x.label(), b.st(true, SUB, null, true, 10));
                             for (int k : new int[]{0, 2, 3, 4, 5}) b.text(r, k, k == 0 ? x.number() : "", b.st(true, SUB, null, false, 10));
                         }
@@ -99,6 +100,7 @@ public class XlsxQuoteRenderer {
                         case "PURCHASES" -> {
                             b.text(r, 1, x.label(), b.st(true, null, null, false, 10));
                             b.sum(r, 5, purchases, b.st(true, null, MONEY, false, 10));
+                            purchases.clear();
                         }
                         default -> { // SUBTOTAL : total du bloc, ou du corps de metier s'il a plusieurs blocs
                             b.text(r, 1, x.label(), b.st(true, SUB, null, true, 10));
@@ -164,7 +166,7 @@ public class XlsxQuoteRenderer {
             for (int k = 0; k < 6; k++) b.text(r, k, k == 1 ? (q.showTaxes() ? "TOTAL GÉNÉRAL TTC" : "TOTAL GÉNÉRAL") : "", b.st(true, BAND, null, false, 12));
             b.formula(r, 5, String.join("+", total), b.st(true, BAND, MONEY, false, 12));
             r++;
-            b.text(r, 0, "Arrêtée la présente facture proforma à la somme de : " + q.totalInWords() + " francs CFA.", null);
+            b.text(r, 0, "Arrêtée la présente facture proforma à la somme de : " + q.totalInWords() + ".", null);
             r += 2;
 
             // ---- recapitulatif

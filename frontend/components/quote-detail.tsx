@@ -13,6 +13,9 @@ import { Badge, btn, btnDanger, btnGhost, ErrorBox, Field, input, Ok } from "./u
 
 const confidence: Record<string, string> = { HIGH: "élevée", MEDIUM: "moyenne", LOW: "faible" };
 
+/** Champs numeriques de l'en-tete, avec leur pas de saisie. */
+const numberStep: Record<string, string> = { discountPercent: "any", transportCost: "any", feesPercent: "any", validityDays: "1" };
+
 function headerFields(q: Quote): Record<string, string> {
   return {
     clientName: q.clientName,
@@ -149,7 +152,7 @@ export function QuoteDetail() {
               <button className={btnGhost} onClick={() => setEditHeader(!editHeader)}>
                 <Pencil className="size-4" /> Modifier les infos
               </button>
-              <button className={btnGhost} title="Recalcule les prix des articles du catalogue" onClick={() => act(() => api<Quote>(`/quotes/${q.id}/reprice`, { method: "POST" }), "Prix du catalogue recalculés.")}>
+              <button className={btnGhost} title="Recalcule les prix des articles du catalogue" onClick={() => act(() => api<Quote>(`/quotes/${q.id}/reprice${v}`, { method: "POST" }), "Prix du catalogue recalculés.")}>
                 <RefreshCw className="size-4" /> Recalculer les prix
               </button>
               {draft && (
@@ -162,7 +165,7 @@ export function QuoteDetail() {
                 aria-label="Supprimer la facture proforma"
                 onClick={() =>
                   confirm(draft ? "Supprimer ce brouillon ?" : "Supprimer cette facture proforma émise ? Elle sera masquée de la liste (suppression douce).") &&
-                  api(`/quotes/${q.id}`, { method: "DELETE" })
+                  api(`/quotes/${q.id}${v}`, { method: "DELETE" })
                     .then(() => router.push("/devis"))
                     .catch((e) => setError(errorMessage(e)))
                 }
@@ -226,7 +229,7 @@ export function QuoteDetail() {
                     method: "PUT",
                     body: {
                       clientName: header.clientName,
-                      clientAddress: header.clientAddress || undefined,
+                      clientAddress: header.clientAddress,
                       projectTitle: header.projectTitle,
                       siteLocation: header.siteLocation,
                       validityDays: num(header.validityDays),
@@ -256,7 +259,7 @@ export function QuoteDetail() {
               ] as const
             ).map(([k, label]) => (
               <Field key={k} label={k === "transportCost" && header.showTaxes ? `${label} (HT)` : label}>
-                <input className={input} value={header[k] ?? ""} onChange={(e) => setHeader({ ...header, [k]: e.target.value })} />
+                <input className={input} type={numberStep[k] && "number"} step={numberStep[k]} min={numberStep[k] && "0"} required={!!numberStep[k]} value={header[k] ?? ""} onChange={(e) => setHeader({ ...header, [k]: e.target.value })} />
               </Field>
             ))}
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
@@ -475,7 +478,7 @@ export function QuoteDetail() {
             <Totals rows={rows} total={q.totalTtc} label={q.showTaxes ? "Total TTC" : "TOTAL GÉNÉRAL"} />
             {q.showTaxes && q.taxes.length === 0 && <p className="mt-2 text-right text-xs text-stone-400">Aucune taxe appliquée.</p>}
             <p className="mt-4 text-sm italic text-stone-600">
-              Arrêtée la présente facture proforma à la somme de : <b>{q.totalInWords} francs CFA</b>.
+              Arrêtée la présente facture proforma à la somme de : <b>{q.totalInWords}</b>.
             </p>
           </div>
 

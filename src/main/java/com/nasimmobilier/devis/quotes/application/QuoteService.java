@@ -61,13 +61,13 @@ public class QuoteService {
             @Schema(example = "Construction d'un mur de clôture") @NotBlank @Size(max = 255) String projectTitle,
             @Schema(description = "Localisation du chantier = localite de reference des prix", example = "Lomé") @NotBlank @Size(max = 255) String siteLocation,
             @Schema(description = "Defaut 30", example = "30") @Min(1) @Max(365) Integer validityDays,
-            @Schema(description = "Remise en %, appliquee avant taxe ; defaut 0", example = "5") @DecimalMin("0") @DecimalMax("100") BigDecimal discountPercent,
+            @Schema(description = "Remise en %, appliquee avant taxe ; defaut 0", example = "5") @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal discountPercent,
             @Schema(description = "Frais de transport HT, jamais remises ; defaut 0", example = "25000") @DecimalMin("0") @Digits(integer = 13, fraction = 2) BigDecimal transportCost,
             @Schema(description = "Taxe sur le transport (code valide) ; defaut aucune") @Size(max = 30) String transportTaxCode,
             @Schema(description = "Taxe par defaut des lignes sans taxCode ; defaut aucune") @Size(max = 30) String taxCode,
-            @Schema(description = "Honoraires de suivi de chantier en % du sous-total (apres remise) ; defaut 0", example = "15") @DecimalMin("0") @DecimalMax("100") BigDecimal feesPercent,
+            @Schema(description = "Honoraires de suivi de chantier en % du sous-total (apres remise) ; defaut 0", example = "15") @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal feesPercent,
             @Schema(description = "Interrupteur HT/TTC/taxes ; defaut : actif si une taxe est fournie. Inactif : aucun de ces termes et aucune taxe") Boolean showTaxes,
-            @Schema(description = "Obligatoire a la creation ; ignore en modification (utiliser les endpoints de lignes)") @Valid @Size(max = MAX_LINES) List<LineRequest> lines) {}
+            @Schema(description = "Obligatoire a la creation ; ignore en modification (utiliser les endpoints de lignes)") @Valid @Size(max = MAX_LINES) List<@NotNull LineRequest> lines) {}
 
     public record QuantityRequest(@NotNull @DecimalMin("0.001") @Digits(integer = 12, fraction = 3) BigDecimal quantity) {}
 
@@ -124,7 +124,7 @@ public class QuoteService {
         if (!taxed && anyTax) throw new BusinessRuleException(TAXES_OFF);
         BigDecimal discount = discount(r);
         Quote q = new Quote(new CompanySnapshot(company.name(), company.tagline(), company.address(), company.phone(),
-                company.email(), company.nif(), company.rccm(), company.payment().replace("\\n", "\n")), r.clientName(), r.clientAddress(), r.projectTitle(), r.siteLocation(),
+                company.email(), company.nif(), company.rccm(), company.payment().replace("\\n", "\n")), r.clientName(), blank(r.clientAddress()), r.projectTitle(), r.siteLocation(),
                 validity(r), discount, transport(r), tax(r.transportTaxCode()), fees(r.feesPercent()));
         q.setShowTaxes(taxed);
         Map<Long, Resolved> prices = new HashMap<>(); // un materiau n'est resolu qu'une fois par operation (jamais de cache global)
@@ -161,7 +161,7 @@ public class QuoteService {
         Quote q = find(id, expectedVersion);
         // localites equivalentes (casse, accents, espaces, alias) : pas de nouvelle selection de prix
         boolean siteChanged = !localities.same(q.getSiteLocation(), r.siteLocation());
-        // champ absent = valeur actuelle conservee (PUT partiel) ; transportTaxCode "" = retirer la taxe
+        // champ absent = valeur actuelle conservee (PUT partiel) ; "" = effacer (clientAddress, transportTaxCode)
         boolean taxed = r.showTaxes() != null ? r.showTaxes() : q.isShowTaxes();
         if (!taxed && (given(r.transportTaxCode()) || given(r.taxCode()))) throw new BusinessRuleException(TAXES_OFF);
         q.setShowTaxes(taxed);
@@ -169,12 +169,12 @@ public class QuoteService {
         if (taxed && r.taxCode() != null) q.applyTaxToLines(tax(r.taxCode()));
         Quote.Tax transportTax = !taxed ? Quote.Tax.NONE : r.transportTaxCode() != null ? tax(r.transportTaxCode())
                 : new Quote.Tax(q.getTransportTaxCode(), q.getTransportTaxLabel(), q.getTransportTaxRate());
-        q.updateHeader(r.clientName(), r.clientAddress() != null ? r.clientAddress() : q.getClientAddress(), r.projectTitle(),
+        q.updateHeader(r.clientName(), r.clientAddress() != null ? blank(r.clientAddress()) : q.getClientAddress(), r.projectTitle(),
                 r.siteLocation(), r.validityDays() != null ? r.validityDays() : q.getValidityDays(),
                 r.discountPercent() != null ? discount(r) : q.getDiscountPercent(),
                 r.transportCost() != null ? r.transportCost() : q.getTransportCost(), transportTax,
                 r.feesPercent() != null ? r.feesPercent() : q.getFeesPercent());
-        if (siteChanged) repriceCatalogLines(q); // les prix dependent de la localite ; PRICE_UNAVAILABLE annule tout
+        if (siteChanged) repriceCatalogLines(q, false); // les prix dependent de la localite ; PRICE_UNAVAILABLE annule tout
         return flushAndRespond(q);
     }
 
@@ -201,17 +201,18 @@ public class QuoteService {
     /** Re-selectionne les prix des lignes issues du catalogue (les prix manuels sont conserves). Tout ou rien. */
     public QuoteResponse reprice(Long id, Long expectedVersion) {
         Quote q = find(id, expectedVersion);
-        repriceCatalogLines(q);
+        repriceCatalogLines(q, true);
         return flushAndRespond(q);
     }
 
-    /** Tout ou rien : tous les prix sont resolus d'abord ; si au moins un manque, l'erreur les liste tous et rien n'est applique. */
-    private void repriceCatalogLines(Quote q) {
+    /** articlePrices : reprendre aussi les prix saisis sur l'article (ils ne dependent pas de la localite). Tout ou rien : tous les prix sont resolus d'abord ; si au moins un manque, l'erreur les liste tous et rien n'est applique. */
+    private void repriceCatalogLines(Quote q, boolean articlePrices) {
         Map<Long, Resolved> prices = new HashMap<>();
         Map<Long, Resolved> byLine = new LinkedHashMap<>();
         List<String> failures = new ArrayList<>();
         for (QuoteLine l : q.getLines()) {
-            if (l.getMaterialId() == null || "MANUAL".equals(l.getPriceSource())) continue;
+            if (l.getMaterialId() == null || "MANUAL".equals(l.getPriceSource())
+                    || !articlePrices && "ARTICLE".equals(l.getPriceSource())) continue;
             try {
                 byLine.put(l.getId(), resolveOnce(materials.find(l.getMaterialId()), q.getSiteLocation(), prices));
             } catch (PriceUnavailableException e) {
@@ -260,6 +261,7 @@ public class QuoteService {
 
     /** flush : detecte un conflit de version (HTTP 409) avant de repondre. */
     private QuoteResponse flushAndRespond(Quote q) {
+        if (q.getStatus() == Quote.Status.ISSUED) q.checkIssuable(); // un devis emis reste modifiable, mais jamais vide ni en prix de demonstration
         repository.flush();
         return toResponse(q);
     }

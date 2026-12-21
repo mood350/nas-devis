@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * Agregat devis. Lignes, taxes et identite de l'entreprise sont des SNAPSHOTS : le catalogue, les prix, les taux
- * et la configuration ne sont jamais relus apres coup. Seul un brouillon est modifiable.
+ * et la configuration ne sont jamais relus apres coup. Un devis emis reste modifiable (checkIssuable).
  */
 @Entity
 @Table(name = "quotes")
@@ -176,12 +176,16 @@ public class Quote {
 
     public void issue() {
         if (status != Status.DRAFT) throw new BusinessRuleException("Facture proforma deja emise");
-        if (lines.isEmpty()) throw new BusinessRuleException("Une facture proforma vide ne peut pas etre emise");
-        if (lines.stream().anyMatch(QuoteLine::isDemoPrice))
-            throw new BusinessRuleException("Une facture proforma contenant des prix de demonstration ne peut pas etre emise");
+        checkIssuable();
         status = Status.ISSUED;
         issueDate = LocalDate.now();
         history.add(new QuoteStatusChange(this, Status.DRAFT, Status.ISSUED));
+    }
+
+    public void checkIssuable() {
+        if (lines.isEmpty()) throw new BusinessRuleException("Une facture proforma vide ne peut pas etre emise");
+        if (containsDemoPrices())
+            throw new BusinessRuleException("Une facture proforma contenant des prix de demonstration ne peut pas etre emise");
     }
 
     /** L'annee du numero est celle de la creation du brouillon ; issueDate peut etre posterieure (reinitialisee a l'emission). */

@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { api, money } from "@/lib/api";
+import { pinPrices } from "@/lib/pin-prices";
 import { resolvePrice, type Suggestion } from "@/lib/use-articles";
 import { ArticlePicker } from "./article-picker";
 
@@ -43,7 +44,7 @@ export async function saveArticles(lines: Line[]): Promise<Line[]> {
     const m = await api<{ id: number }>("/materials/quick", { body: { name: l.designation.trim(), unit: l.unit.trim(), unitPrice: Number(l.unitPrice) } });
     saved.push({ ...l, materialId: m.id, suggested: Number(l.unitPrice) });
   }
-  return saved;
+  return pinPrices(saved);
 }
 
 /** Estimation affichee pendant la saisie (le serveur calcule le montant definitif). */
@@ -76,7 +77,7 @@ export function ArticleList({ suggestions }: { suggestions: Suggestion[] }) {
 export function applySuggestion(s: Suggestion, site: string, onPatch: (p: Patch) => void) {
   // article deja garde avec son prix : on le propose tout de suite (modifiable)
   if (s.price !== undefined) return onPatch({ designation: s.name, unit: s.unit, materialId: s.materialId, unitPrice: String(s.price), suggested: s.price });
-  onPatch({ designation: s.name, unit: s.unit, materialId: s.materialId, suggested: undefined });
+  onPatch({ designation: s.name, unit: s.unit, materialId: s.materialId, unitPrice: "", suggested: undefined }); // jamais le prix de l'article precedent
   if (s.materialId === undefined || !site.trim()) return;
   const id = s.materialId;
   resolvePrice(id, site.trim()).then((p) => p !== null && onPatch((l) => (l.materialId === id && l.unitPrice === "" ? { unitPrice: String(p), suggested: p } : {})));

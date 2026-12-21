@@ -27,7 +27,7 @@ export default function NouveauDevis() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const setSection = (i: number, s: Section) => setSections((ss) => ss.map((x, j) => (j === i ? s : x)));
+  const setSection = (i: number, s: Section | ((s: Section) => Section)) => setSections((ss) => ss.map((x, j) => (j !== i ? x : typeof s === "function" ? s(x) : s)));
   const filledLines = (s: Section) => s.lines.filter((l) => l.designation.trim());
   const taxRate = opt.showTaxes ? Number(validTaxes.find((t) => t.code === opt.taxCode)?.ratePercent ?? 0) : 0;
   const est = estimate(

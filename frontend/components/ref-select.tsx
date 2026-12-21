@@ -1,10 +1,10 @@
 "use client";
 
-import { api, type Page, type Row } from "@/lib/api";
+import { allRows, type Row } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 import { input } from "./ui";
 
-/** Liste deroulante alimentee par une ressource de l'API (100 premiers elements). */
+/** Liste deroulante alimentee par une ressource de l'API. */
 export function RefSelect({
   path,
   label,
@@ -21,11 +21,11 @@ export function RefSelect({
   empty?: string;
   required?: boolean;
 }) {
-  const { data } = useLoad(() => api<Page<Row>>(`${path}${path.includes("?") ? "&" : "?"}size=100`), [path]);
+  const { data } = useLoad(() => allRows(path), [path]);
   return (
     <select className={input} value={value} required={required} onChange={(e) => onChange(e.target.value)}>
       {empty !== undefined && <option value="">{empty}</option>}
-      {data?.content.map((r) => (
+      {data?.map((r) => (
         <option key={String(r.id)} value={String(r.id)}>
           {label(r)}
         </option>

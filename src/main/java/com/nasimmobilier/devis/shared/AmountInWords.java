@@ -3,7 +3,7 @@ package com.nasimmobilier.devis.shared;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/** Montant en lettres, en francais (« Arretee la presente facture a la somme de … »), avec centimes s'il y en a. */
+/** Montant en francs CFA, en lettres (« Arretee la presente facture a la somme de … »), avec centimes s'il y en a. */
 public final class AmountInWords {
 
     private static final String[] UNITS = {"zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze",
@@ -16,7 +16,7 @@ public final class AmountInWords {
         BigDecimal a = amount.setScale(2, RoundingMode.HALF_UP).abs();
         long whole = a.longValue();
         int cents = a.remainder(BigDecimal.ONE).movePointRight(2).intValue();
-        String s = number(whole);
+        String s = number(whole) + (whole > 0 && whole % 1_000_000 == 0 ? " de" : "") + (whole < 2 ? " franc CFA" : " francs CFA"); // « un million de francs »
         if (cents > 0) s += " et " + number(cents) + (cents > 1 ? " centimes" : " centime");
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }

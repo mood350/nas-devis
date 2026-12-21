@@ -557,6 +557,46 @@ class QuoteFlowTest {
     }
 
     @Test
+    void changingTheSiteLocationKeepsArticlePrices() throws Exception {
+        String article = "{\"name\":\"Art " + uid() + "\",\"unit\":\"seau\",\"unitPrice\":5000}";
+        long mat = id(ok("/api/materials/quick", article));
+        long qid = id(create("/api/quotes", "{\"clientName\":\"K\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"lines\":[{\"materialId\":" + mat + ",\"quantity\":1}]}"));
+        ok("/api/materials/quick", article.replace("5000", "6000"));
+        mvc.perform(put("/api/quotes/" + qid).contentType(MediaType.APPLICATION_JSON).content("{\"clientName\":\"K\",\"projectTitle\":\"P\",\"siteLocation\":\"Kara\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.lines[0].unitPrice").value(5000.00));
+    }
+
+    @Test
+    void issuedQuoteCannotLoseItsLastLine() throws Exception {
+        String q = create("/api/quotes", "{\"clientName\":\"K\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"lines\":[" + MANUAL_LINE + "]}");
+        ok("/api/quotes/" + id(q) + "/issue", "");
+        mvc.perform(delete("/api/quotes/" + id(q) + "/lines/" + JsonPath.read(q, "$.lines[0].id"))).andExpect(status().isUnprocessableContent());
+        mvc.perform(get("/api/quotes/" + id(q))).andExpect(jsonPath("$.lines.length()").value(1));
+    }
+
+    @Test
+    void tooPrecisePercentAndNullLineAreRejected() throws Exception {
+        String head = "{\"clientName\":\"K\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",";
+        for (String rest : new String[]{"\"discountPercent\":7.125,\"lines\":[" + MANUAL_LINE + "]}", "\"feesPercent\":7.125,\"lines\":[" + MANUAL_LINE + "]}", "\"lines\":[null]}"})
+            mvc.perform(post("/api/quotes").contentType(MediaType.APPLICATION_JSON).content(head + rest)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void excelPurchasesCoverOnlyTheirOwnBlockWithoutTrade() throws Exception {
+        String line = "{\"block\":\"%s\",\"designation\":\"x\",\"unit\":\"u\",\"quantity\":1,\"unitPrice\":%s}", labour = "{\"block\":\"%s\",\"kind\":\"LABOUR\",\"quantity\":10}";
+        // bloc A sans forfait (pas de Total Achats), puis B et C avec
+        long qid = id(create("/api/quotes", "{\"clientName\":\"K\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"lines\":[" + line.formatted("A", 100) + ","
+                + line.formatted("B", 200) + "," + labour.formatted("B") + "," + line.formatted("C", 400) + "," + labour.formatted("C") + "]}"));
+        byte[] xlsx = mvc.perform(get("/api/quotes/" + qid + "/xlsx")).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+            var eval = wb.getCreationHelper().createFormulaEvaluator();
+            java.util.List<Double> totals = new java.util.ArrayList<>();
+            for (Row r : wb.getSheetAt(0)) if (r.getCell(1) != null && "Total Achats".equals(r.getCell(1).toString())) totals.add(eval.evaluate(r.getCell(5)).getNumberValue());
+            assertEquals(java.util.List.of(200.0, 400.0), totals);
+        }
+    }
+
+    @Test
     void controlCharactersInTextDoNotBreakTheExportsOfAnIssuedQuote() throws Exception {
         String vt = "\\" + "u000b"; // echappement JSON d'une tabulation verticale (collee depuis Word)
         long qid = id(create("/api/quotes", "{\"clientName\":\"K\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"lines\":["
@@ -584,7 +624,10 @@ class QuoteFlowTest {
                 .andExpect(jsonPath("$.clientAddress").value("Adidogomé")).andExpect(jsonPath("$.validityDays").value(60))
                 .andExpect(jsonPath("$.discountPercent").value(10)).andExpect(jsonPath("$.transportCost").value(25000))
                 .andExpect(jsonPath("$.totalTtc").value(total));
-        // valeur explicite : prise en compte
+        // valeur explicite : prise en compte ; adresse vide = effacee
+        mvc.perform(put("/api/quotes/" + qid).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clientName\":\"Nouveau\",\"clientAddress\":\"\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.clientAddress").doesNotExist());
         mvc.perform(put("/api/quotes/" + qid).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"clientName\":\"Nouveau\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"discountPercent\":0,\"transportCost\":0}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.discountPercent").value(0)).andExpect(jsonPath("$.transportCost").value(0));

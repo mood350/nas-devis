@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api, errorMessage, fmtDate, money, qs, type Page, type Row } from "@/lib/api";
+import { allRows, api, errorMessage, fmtDate, money, qs, type Page, type Row } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 import { RefSelect } from "@/components/ref-select";
 import { Badge, btn, btnGhost, Card, ErrorBox, Field, FormGrid, input, Ok, Pager, Table, Td, Title, Toolbar } from "@/components/ui";
@@ -107,9 +107,9 @@ export default function Prix() {
     () => api<Page<Row>>(`/price-observations${qs({ page, size: 10, materialId: filterMaterial, status: filterStatus })}`),
     [page, filterMaterial, filterStatus],
   );
-  const materials = useLoad(() => api<Page<Row>>("/materials?size=100"), []);
-  const suppliers = useLoad(() => api<Page<Row>>("/suppliers?size=100"), []);
-  const nameOf = (l: typeof materials.data, id: unknown, key: string) => String(l?.content.find((r) => r.id === id)?.[key] ?? id ?? "");
+  const materials = useLoad(() => allRows("/materials"), []);
+  const suppliers = useLoad(() => allRows("/suppliers"), []);
+  const nameOf = (l: typeof materials.data, id: unknown, key: string) => String(l?.find((r) => r.id === id)?.[key] ?? id ?? "");
 
   function run(fn: () => Promise<unknown>, message: string) {
     setError(null);

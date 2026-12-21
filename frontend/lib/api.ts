@@ -51,6 +51,17 @@ export const fmtDateTime = (s: string | null | undefined) => (s ? new Date(s).to
 export type Page<T> = { content: T[]; page: number; size: number; totalElements: number; totalPages: number };
 export type Row = Record<string, unknown>;
 
+/** Toutes les lignes d'une liste : l'API plafonne une page à 100, on lit les pages suivantes (borne : 20 pages). */
+export async function allRows(path: string, params: Record<string, string> = {}): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let page = 0; page < 20; page++) {
+    const p = await api<Page<Row>>(`${path}${qs({ size: 100, page, ...params })}`);
+    rows.push(...p.content);
+    if (page + 1 >= p.totalPages) break;
+  }
+  return rows;
+}
+
 export type ProspectHit = {
   id: number;
   source: string;

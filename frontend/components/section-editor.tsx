@@ -28,20 +28,21 @@ export function SectionCard({
 }: {
   index: number;
   section: Section;
-  onChange: (s: Section) => void;
+  /** Fonction : appliquee a la section actuelle (un prix peut arriver apres d'autres saisies). */
+  onChange: (s: Section | ((s: Section) => Section)) => void;
   onRemove?: () => void;
   suggestions: Suggestion[];
   site: string;
 }) {
   const [browsing, setBrowsing] = useState(false);
-  const patchLine = (i: number, p: Patch) => onChange({ ...section, lines: section.lines.map((l, j) => (j === i ? applyPatch(l, p) : l)) });
+  const patchLine = (i: number, p: Patch) => onChange((s) => ({ ...s, lines: s.lines.map((l, j) => (j === i ? applyPatch(l, p) : l)) }));
 
   /** Place l'article dans la première ligne vide du bloc (sinon en crée une). */
   function addSuggestion(s: Suggestion) {
     const empty = section.lines.findIndex((l) => !l.designation.trim());
     const target = empty === -1 ? section.lines.length : empty;
-    const lines = empty === -1 ? [...section.lines, emptyLine()] : section.lines;
-    applySuggestion(s, site, (p) => onChange({ ...section, lines: lines.map((l, j) => (j === target ? applyPatch(l, p) : l)) }));
+    if (empty === -1) onChange({ ...section, lines: [...section.lines, emptyLine()] });
+    applySuggestion(s, site, (p) => patchLine(target, p));
   }
 
   return (

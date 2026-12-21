@@ -63,7 +63,7 @@ La réponse contient l'`id` du devis, son numéro (`DEV-2026-000001`) et le tota
 | télécharger le Word | http://localhost:8080/api/quotes/1/docx |
 | télécharger l'Excel | http://localhost:8080/api/quotes/1/xlsx |
 | ajouter une ligne | `POST /api/quotes/1/lines` |
-| **émettre** le devis (il ne sera plus modifiable) | `POST /api/quotes/1/issue` |
+| **émettre** le devis (il reste modifiable) | `POST /api/quotes/1/issue` |
 
 > Aucune taxe n'est appliquée tant que vous n'en avez pas créé une (voir [Taxes](#taxes)).
 
@@ -90,7 +90,7 @@ Avec le profil `demo`, cherchez un matériau (`GET /api/materials?q=ciment`), no
 ```
  Matériaux ──┐
              ├─►  prix choisi (médiane)  ─►  lignes du devis  ─►  DEVIS BROUILLON  ─►  DEVIS ÉMIS  ─►  PDF / Word
- Relevés de  ┘    des relevés validés        (copie figée)         modifiable          figé pour toujours
+ Relevés de  ┘    des relevés validés        (copie figée)         modifiable          modifiable
  prix validés
 ```
 
@@ -132,7 +132,7 @@ Les prix `ADMINISTRATIVE_REFERENCE` (barèmes officiels) sont gardés à part et
 **Aucun taux n'existe par défaut.** Pour taxer : créer un taux (`POST /api/tax-rates`), le **valider** (`POST /api/tax-rates/{code}/validate`), puis l'indiquer par son code (`taxCode` sur une ligne ou sur tout le devis, `transportTaxCode` pour le transport).
 
 ### Vie d'un devis
-- **Brouillon (`DRAFT`)** : on modifie l'en-tête, les lignes et les quantités. Les prix restent figés jusqu'à `POST /quotes/{id}/reprice`, qui recalcule les prix du catalogue (les prix saisis à la main sont conservés). Changer le chantier d'un brouillon refait ce calcul **seulement si la localité change vraiment** : « Lomé », « LOME » et « lomé » sont la même ville (casse, accents et espaces ignorés ; des alias peuvent être déclarés avec `app.pricing.locality-aliases`). Si un seul matériau n'a pas de prix fiable dans la nouvelle ville, tout est refusé (`422`, tous les matériaux concernés sont listés) et le devis reste inchangé.
+- **Brouillon (`DRAFT`)** : on modifie l'en-tête, les lignes et les quantités. Les prix restent figés jusqu'à `POST /quotes/{id}/reprice`, qui recalcule les prix du catalogue (les prix saisis à la main sont conservés). Changer le chantier refait ce calcul, sauf pour les prix saisis sur l'article (ils ne dépendent pas de la ville), **seulement si la localité change vraiment** : « Lomé », « LOME » et « lomé » sont la même ville (casse, accents et espaces ignorés ; des alias peuvent être déclarés avec `app.pricing.locality-aliases`). Si un seul matériau n'a pas de prix fiable dans la nouvelle ville, tout est refusé (`422`, tous les matériaux concernés sont listés) et le devis reste inchangé.
 - **Émission et fraîcheur des prix** : un brouillon dont un prix catalogue est plus ancien que `app.pricing.max-observation-age-days` (90 jours) est refusé à l'émission (`422`, code `QUOTE_PRICES_STALE`, avec les lignes et dates concernées). Rien n'est modifié automatiquement : appelez `POST /quotes/{id}/reprice`, relisez les nouveaux montants, puis émettez. Les prix saisis à la main ne sont contrôlés que si `app.quote.manual-price-max-age-days` est supérieur à 0 (0 par défaut).
 - **Émis (`ISSUED`)** : le devis reste **modifiable** (en-tête, lignes, quantités, `/reprice`). Le catalogue et les prix qui évoluent ne le modifient jamais tout seuls : le prix, les taxes et l'identité de l'entreprise sont copiés dans le devis.
 - **Suppression** : `DELETE /api/quotes/{id}` fonctionne pour un brouillon comme pour un devis émis. C'est une **suppression douce** : la ligne reste en base (`deleted_at`), masquée de toutes les listes et lectures (404).

@@ -43,7 +43,7 @@ public class DocxQuoteRenderer {
             lines(doc, q);
             paragraph(doc, "", false, 6);
             totals(doc, q);
-            paragraph(doc, "Arrêtée la présente facture proforma à la somme de : " + q.totalInWords() + " francs CFA.", false, 10);
+            paragraph(doc, "Arrêtée la présente facture proforma à la somme de : " + q.totalInWords() + ".", false, 10);
             recap(doc, q);
             if (!q.company().payment().isBlank()) {
                 paragraph(doc, "", false, 6);

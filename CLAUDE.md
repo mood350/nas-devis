@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Microservice Spring Boot 4.1.2 / Java 21 de devis BTP (package `com.nasimmobilier.devis`). Voir `README.md` (endpoints, règles de prix, fiscalité) et `docs/ARCHITECTURE.md` (diagrammes, garanties ACID). **Aucune sécurité** (auth/rôles) : hors périmètre, ne pas l'ajouter sans demande.
 
 ## Commandes
-- Build + tous les tests : `./mvnw clean verify` (c'est ce que lance le CI)
+- Build + tous les tests : `./mvnw clean verify` (le CI lance aussi `npm run lint`, `npm test` et `npm run build` dans `frontend/`)
 - Un test : `./mvnw test -Dtest=QuoteFlowTest` ou `-Dtest=QuoteFlowTest#draftQuoteIsSoftDeleted`
 - Lancer : `./mvnw spring-boot:run` avec `DB_USER` et `DB_PASSWORD` définis (aucun défaut ; le démarrage échoue sinon, voir `DatabaseCredentialsCheck`). Spring Boot **ne lit pas** `.env` (seul Docker Compose le lit). `DB_URL` est optionnel.
 - Profil `demo` (`SPRING_PROFILES_ACTIVE=demo`) : charge `db/demo/V900__demo_catalog.sql`, prix fictifs, devis non émissibles.
