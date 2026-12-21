@@ -31,7 +31,7 @@ public class QuoteTemplateService {
 
     public record TemplateRequest(@Schema(example = "Mur de cloture 20 m") @NotBlank @Size(max = 150) String name,
                                   @Size(max = 255) String description,
-                                  @NotEmpty @Valid List<ItemRequest> items) {}
+                                  @NotEmpty @Size(max = 200) @Valid List<@NotNull ItemRequest> items) {}
 
     public record TemplateResponse(Long id, String name, String description, List<ItemRequest> items) {}
 
@@ -40,7 +40,7 @@ public class QuoteTemplateService {
                                       @NotBlank @Size(max = 255) String projectTitle,
                                       @NotBlank @Size(max = 255) String siteLocation,
                                       @Min(1) @Max(365) Integer validityDays,
-                                      @DecimalMin("0") @DecimalMax("100") BigDecimal discountPercent,
+                                      @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal discountPercent,
                                       @DecimalMin("0") @Digits(integer = 13, fraction = 2) BigDecimal transportCost,
                                       @Size(max = 30) String transportTaxCode,
                                       @Size(max = 30) String taxCode) {}
@@ -74,9 +74,9 @@ public class QuoteTemplateService {
     public QuoteResponse createQuote(Long templateId, FromTemplateRequest r) {
         QuoteTemplate t = repository.findWithItemsById(templateId).orElseThrow(() -> new NotFoundException("Modele", templateId));
         List<LineRequest> lines = t.getItems().stream()
-                .map(i -> new LineRequest(i.getMaterialId(), null, null, i.getQuantity(), null, null)).toList();
+                .map(i -> new LineRequest(i.getMaterialId(), null, null, i.getQuantity(), null, null, null, null, null)).toList();
         return quotes.create(new QuoteRequest(r.clientName(), r.clientAddress(), r.projectTitle(), r.siteLocation(),
-                r.validityDays(), r.discountPercent(), r.transportCost(), r.transportTaxCode(), r.taxCode(), lines));
+                r.validityDays(), r.discountPercent(), r.transportCost(), r.transportTaxCode(), r.taxCode(), null, null, lines));
     }
 
     private TemplateResponse toResponse(QuoteTemplate t) {

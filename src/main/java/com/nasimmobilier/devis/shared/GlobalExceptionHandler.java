@@ -32,6 +32,14 @@ public class GlobalExceptionHandler {
         return pd;
     }
 
+    @ExceptionHandler(QuotePricesStaleException.class)
+    ProblemDetail pricesStale(QuotePricesStaleException e) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+        pd.setProperty("code", "QUOTE_PRICES_STALE");
+        pd.setProperty("lines", e.lines());
+        return pd;
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail invalid(MethodArgumentNotValidException e) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Requete invalide");

@@ -1,0 +1,660 @@
+[
+ {
+  "name": "Applique murale LED spirale",
+  "unit": "u",
+  "category": "Luminaires",
+  "unitPrice": 13000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.04 (1).jpeg"
+ },
+ {
+  "name": "Carreaux mur 20x30 beige",
+  "unit": "m2",
+  "category": "Carrelage",
+  "unitPrice": 3250,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.04 (2).jpeg"
+ },
+ {
+  "name": "Faïence mur 20x30 clair",
+  "unit": "m2",
+  "category": "Carrelage",
+  "unitPrice": 3250,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.04 (3).jpeg"
+ },
+ {
+  "name": "Carreaux mur 20x30 décor",
+  "unit": "m2",
+  "category": "Carrelage",
+  "unitPrice": 3250,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.05 (1).jpeg"
+ },
+ {
+  "name": "Carreaux sol 80x80 rustic matt",
+  "unit": "m2",
+  "category": "Carrelage",
+  "unitPrice": 12500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.05 (2).jpeg"
+ },
+ {
+  "name": "Carreaux sol 80x80 Lardense perla",
+  "unit": "m2",
+  "category": "Carrelage",
+  "unitPrice": 15950,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.05 (2).jpeg"
+ },
+ {
+  "name": "Carreaux sol 80x80 GC pleine masse",
+  "unit": "m2",
+  "category": "Carrelage",
+  "unitPrice": 12950,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.05 (2).jpeg"
+ },
+ {
+  "name": "Carreaux sol 60x60 CS6819",
+  "unit": "m2",
+  "category": "Carrelage",
+  "unitPrice": 18950,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.05 (3).jpeg"
+ },
+ {
+  "name": "Carreaux sol 60x60 Afrique white glossy",
+  "unit": "m2",
+  "category": "Carrelage",
+  "unitPrice": 10950,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.05 (3).jpeg"
+ },
+ {
+  "name": "Carreaux sol 60x60 Raffaello ivory",
+  "unit": "m2",
+  "category": "Carrelage",
+  "unitPrice": 13500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.05 (3).jpeg"
+ },
+ {
+  "name": "Carreaux sol 60x60 ivoire veiné",
+  "unit": "m2",
+  "category": "Carrelage",
+  "unitPrice": 14950,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.05 (3).jpeg"
+ },
+ {
+  "name": "Mitigeur évier extractible or rose brossé",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 65000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.06 (1).jpeg"
+ },
+ {
+  "name": "Mitigeur évier extractible gun métal",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 64000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.06 (1).jpeg"
+ },
+ {
+  "name": "Mitigeur évier extractible LN3 or rose brossé",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 68500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.06.jpeg"
+ },
+ {
+  "name": "Mitigeur évier extractible argent brossé",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 49500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.06.jpeg"
+ },
+ {
+  "name": "Mitigeur évier LN3 extractible chromé",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 65000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.06.jpeg"
+ },
+ {
+  "name": "Mitigeur évier extractible chromé",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 62500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.07 (1).jpeg"
+ },
+ {
+  "name": "Mitigeur évier Laobane noir rose gold",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 72500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.07 (2).jpeg"
+ },
+ {
+  "name": "Mitigeur évier mural chromé UCC",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 18000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.07 (2).jpeg"
+ },
+ {
+  "name": "Mitigeur évier mural",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 39500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.07 (2).jpeg"
+ },
+ {
+  "name": "Évier SMC à encastrer Zinnia 2 bacs 116x50 gris",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 121500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.08.jpeg"
+ },
+ {
+  "name": "Mitigeur évier carré or brossé Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 63000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.10.jpeg"
+ },
+ {
+  "name": "Évier SMC à encastrer Halli 2 bacs 116x50 noir",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 121500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.11.jpeg"
+ },
+ {
+  "name": "Évier à encastrer Omega 2 bacs sable",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 157500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.12 (1).jpeg"
+ },
+ {
+  "name": "Évier SMC à encastrer Arena 2 bacs 116x50 beige",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 121500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.12.jpeg"
+ },
+ {
+  "name": "Évier SMC à encastrer 2 bacs 116x50 blanc",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 121500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.13 (1).jpeg"
+ },
+ {
+  "name": "Évier SMC à encastrer 2 bacs avec égouttoir beige",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 121500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.13.jpeg"
+ },
+ {
+  "name": "Porte-balayette Classica chromé",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 29500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.14 (1).jpeg"
+ },
+ {
+  "name": "Porte-savon Classica chromé brillant",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 16000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.14 (1).jpeg"
+ },
+ {
+  "name": "Porte-verre Classica chromé",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 17000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.14.jpeg"
+ },
+ {
+  "name": "Porte-savon grillagé Classica chromé",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 32000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.15.jpeg"
+ },
+ {
+  "name": "Porte-serviette alu multiple 6 barres",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 31000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.16 (1).jpeg"
+ },
+ {
+  "name": "Étagère simple alu chromé TN-6503",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 10000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.16.jpeg"
+ },
+ {
+  "name": "Porte-gobelet alu TN-6511",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 5000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.16.jpeg"
+ },
+ {
+  "name": "Porte-savon alu TN-6507",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 6250,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.17.jpeg"
+ },
+ {
+  "name": "Porte-serviette alu 1 bras",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 5750,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.18.jpeg"
+ },
+ {
+  "name": "Abattant WC Roca Supralit compact soft close blanc",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 85000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.19 (1).jpeg"
+ },
+ {
+  "name": "Abattant WC Casual Line Woody Lux soft close",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 32000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.19 (1).jpeg"
+ },
+ {
+  "name": "Abattant WC Casual Line Family soft close",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 29500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.20.jpeg"
+ },
+ {
+  "name": "Abattant WC silencieux amortissable",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 58500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.20.jpeg"
+ },
+ {
+  "name": "WC blanc complet monobloc VSTAR",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 79500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.21 (1).jpeg"
+ },
+ {
+  "name": "Abattant WC Woody Origami",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 29500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.21.jpeg"
+ },
+ {
+  "name": "Abattant WC plastique soft close blanc",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 6450,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.21.jpeg"
+ },
+ {
+  "name": "Paroi de douche chromée ESA-TA-C80",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 75000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.22 (1).jpeg"
+ },
+ {
+  "name": "Paroi de douche cintrée noire",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 162500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.28.jpeg"
+ },
+ {
+  "name": "WC complet Roca Meridian",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 380000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.35.jpeg"
+ },
+ {
+  "name": "Lavabo colonne blanc N3003A",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 19500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.37.jpeg"
+ },
+ {
+  "name": "Lavabo colonne J010",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 22500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.39.jpeg"
+ },
+ {
+  "name": "Robinet simple lavabo 1/4 tour VSTAR",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 5500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.39.jpeg"
+ },
+ {
+  "name": "WC complet rimless blanc Ekla",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 139500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.40.jpeg"
+ },
+ {
+  "name": "Lavabo colonne repose 56 cm blanc",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 15500,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.43.jpeg"
+ },
+ {
+  "name": "Lavabo colonne J005",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 15000,
+  "image": "WhatsApp Image 2026-12-02 at 09.52.46.jpeg"
+ },
+ {
+  "name": "Baignoire hydro 1850x1200x650 LED",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 1990000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.11 (1).jpeg"
+ },
+ {
+  "name": "Baignoire hydro Selva 1300x1300x580",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 925000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.11.jpeg"
+ },
+ {
+  "name": "Robinet de lavabo PVC-U Lesso",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 550,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.12 (1).jpeg"
+ },
+ {
+  "name": "Douchette ABS D.100 chromée",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 12500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.12 (1).jpeg"
+ },
+ {
+  "name": "Robinet lavabo ABS plastique",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 1400,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.12 (2).jpeg"
+ },
+ {
+  "name": "Robinet plastique sur évier",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 2000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.12 (2).jpeg"
+ },
+ {
+  "name": "Colonne de douche hydro New Design R-F4",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 425000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.13 (1).jpeg"
+ },
+ {
+  "name": "Robinet de cuisine PVC-U Lesso",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 1250,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.13.jpeg"
+ },
+ {
+  "name": "Caniveau de douche matt black 800x68",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 47500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.14 (1).jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo haut chromé Ekla 4F152100",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 68500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.14.jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo cube chromé Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 45000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.14.jpeg"
+ },
+ {
+  "name": "Mitigeur haut lavabo chromé Ekla 4F11098",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 56500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.14.jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo chromé Ekla 4F152700",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 49500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.14.jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo chromé Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 35000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.14.jpeg"
+ },
+ {
+  "name": "Brosse WC Livo argent brossé Ekla",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 16500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.16 (1).jpeg"
+ },
+ {
+  "name": "Siphon de sol brushed chrome 150x150",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 19950,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.17.jpeg"
+ },
+ {
+  "name": "Barre simple argent brossé Livo",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 16000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.18 (1).jpeg"
+ },
+ {
+  "name": "Porte-gobelet Livo argent brossé Ekla",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 10500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.21.jpeg"
+ },
+ {
+  "name": "Barre porte-serviette PM Livo argent brossé",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 13000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.18 (1).jpeg"
+ },
+ {
+  "name": "Siphon de sol brushed rose gold 150x150",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 21567,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.19.jpeg"
+ },
+ {
+  "name": "Tablette verre Livo argent brossé Ekla",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 23000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.20.jpeg"
+ },
+ {
+  "name": "Barre porte-serviette double Livo argent brossé",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 20000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.20.jpeg"
+ },
+ {
+  "name": "Porte-savon Livo argent brossé Ekla",
+  "unit": "u",
+  "category": "Accessoires salle de bain",
+  "unitPrice": 9750,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.22.jpeg"
+ },
+ {
+  "name": "Colonne de douche carrée or brossé",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 187000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.23 (1).jpeg"
+ },
+ {
+  "name": "Colonne douche/bain pomme de douche Livo or brossé",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 175000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.24 (1).jpeg"
+ },
+ {
+  "name": "Caniveau de douche brushed gold",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 48000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.24 (1).jpeg"
+ },
+ {
+  "name": "Colonne de douche simple chromée",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 42500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.25 (1).jpeg"
+ },
+ {
+  "name": "Colonne douche/bain pomme de douche Livo argent brossé",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 153000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.27.jpeg"
+ },
+ {
+  "name": "Caniveau de douche inox brossé",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 46000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.27.jpeg"
+ },
+ {
+  "name": "Ensemble barre de douche argent brossé",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 32500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.27 (1).jpeg"
+ },
+ {
+  "name": "Mitigeur douche tête murale RM01",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 120000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.27 (1).jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo L Livo or rose brossé Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 55000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.30 (1).jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo or rose brossé Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 47500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.30 (1).jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo BT gold brossé nickelé Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 59000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.30.jpeg"
+ },
+ {
+  "name": "Bonde quick-clac or rose brossé Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 9000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.30 (1).jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo gold brossé SS vid Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 57000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.31.jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo cube or brossé Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 55500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.33 (1).jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo BT nickelé brossé Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 51000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.34.jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo Livo M or brossé Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 45000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.35.jpeg"
+ },
+ {
+  "name": "Mitigeur lavabo Livo L argenté brossé Ekla",
+  "unit": "u",
+  "category": "Plomberie",
+  "unitPrice": 49500,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.37.jpeg"
+ },
+ {
+  "name": "Colonne Kyoto Costa",
+  "unit": "u",
+  "category": "Meubles salle de bain",
+  "unitPrice": 210000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.40.jpeg"
+ },
+ {
+  "name": "Cabine de douche ESA-3B chromée 90x120",
+  "unit": "u",
+  "category": "Sanitaire",
+  "unitPrice": 195000,
+  "image": "WhatsApp Image 2026-12-02 at 09.54.41.jpeg"
+ }
+]
