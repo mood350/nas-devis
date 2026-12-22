@@ -103,6 +103,21 @@ class QuoteFlowTest {
     }
 
     @Test
+    void untitledSectionNextToNamedOnesStaysInRecapAndNumbering() throws Exception {
+        String body = "{\"clientName\":\"K\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"lines\":["
+                + "{\"designation\":\"Sable\",\"unit\":\"m3\",\"quantity\":2,\"unitPrice\":10000},"
+                + "{\"section\":\"Plomberie\",\"designation\":\"Tuyau\",\"unit\":\"U\",\"quantity\":1,\"unitPrice\":5000}]}";
+        // avant : la partie sans titre (20 000) manquait au recapitulatif et Plomberie etait numerotee II mais recapitulee 1
+        mvc.perform(get("/api/quotes/" + id(create("/api/quotes", body))))
+                .andExpect(jsonPath("$.totalTtc").value(25000.00))
+                .andExpect(jsonPath("$.trades[*].numeral").value(contains("I", "II")))
+                .andExpect(jsonPath("$.trades[0].title").value("Divers"))
+                .andExpect(jsonPath("$.trades[1].rows[0].number").value("2.1"))
+                .andExpect(jsonPath("$.recap[*].title").value(contains("Divers", "Plomberie")))
+                .andExpect(jsonPath("$.recap[*].total").value(contains(20000.00, 5000.00)));
+    }
+
+    @Test
     void quoteIsLaidOutByTradeWithBlockTotalsFeesAndRecap() throws Exception {
         String body = "{\"clientName\":\"K\",\"projectTitle\":\"Renovation villa\",\"siteLocation\":\"Lomé\",\"feesPercent\":15,\"lines\":["
                 + "{\"section\":\"Menuiserie aluminium\",\"block\":\"Rez-de-chaussée + R+1\",\"designation\":\"Porte\",\"unit\":\"U\",\"quantity\":1,\"unitPrice\":90000},"

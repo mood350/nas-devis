@@ -170,6 +170,7 @@ Une facture proforma **émise** peut être envoyée au client depuis l'écran (b
 
 La page **Prospection** rassemble les annonces de maisons, appartements, chambres… des sites branchés (aujourd'hui **CoinAfrique Togo**, **Togo Immobilier**, **Loger Togo** et **immooz Togo**), autour d'une localité et d'un périmètre en km.
 - `POST /api/prospection/search` : `locality`, `radiusKm`, `categories`, `offer` (`LOCATION` / `VENTE`), `refresh` (relit les sites avant de répondre : lent, quelques dizaines de secondes).
+- `GET /api/prospection/progress` : étape de l'actualisation en cours (`step`, `done`, `total`), réponse vide hors lecture des sites.
 - Le centre vient d'OpenStreetMap (Nominatim) ; les quartiers voisins aussi (Overpass). Seul **Loger Togo** donne la **position exacte** des annonces ; les autres ne donnent que la **ville** : le quartier est lu dans le **texte** de l'annonce (ou son champ « quartier »), donc le périmètre est approximatif. Les annonces qui ne citent aucun quartier du périmètre sont comptées (`unlocated`), pas affichées. Une annonce disparue des listes depuis plus de 30 jours n'est plus proposée (elle est sans doute déjà louée).
 - Politesse : seules les pages autorisées par le `robots.txt` du site sont lues, avec une requête à la fois et une pause entre elles. Seuls le lien, le titre, le prix, une vignette et le début du texte sont gardés.
 - Ajouter un site = une classe qui implémente `ListingSource` (voir `CoinAfriqueSource`).

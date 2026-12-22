@@ -10,7 +10,7 @@ export function PhotoField({ file, onChange }: { file: File | null; onChange: (f
 
   return (
     <div className="flex items-center gap-3">
-      <label className="flex size-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-stone-300 bg-stone-50 text-stone-400 transition hover:border-brand-400 hover:text-brand-600" title="Choisir une photo">
+      <label className="flex size-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-stone-300 bg-stone-50 text-stone-400 transition-colors hover:border-brand-400 hover:text-brand-600" title="Choisir une photo">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {preview ? <img src={preview} alt="Aperçu" className="size-full object-cover" /> : <ImagePlus className="size-6" />}
         <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => onChange(e.target.files?.[0] ?? null)} />

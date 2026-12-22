@@ -1,6 +1,5 @@
-import { Download, FilePlus2, ListChecks } from "lucide-react";
+import { ArrowRight, Download, FilePlus2, ListChecks } from "lucide-react";
 import Link from "next/link";
-import { ApiStatus } from "@/components/api-status";
 import { RecentQuotes } from "@/components/recent-quotes";
 import { Stats } from "@/components/stats";
 import { btn, Card, Title } from "@/components/ui";
@@ -15,7 +14,7 @@ export default function Home() {
   return (
     <>
       <Title
-        sub="Créez une facture proforma en quelques minutes."
+        sub="Factures proforma BTP de NAS-SARRA Immobilier"
         actions={
           <Link href="/devis/nouveau" className={btn}>
             <FilePlus2 className="size-4" /> Nouvelle facture proforma
@@ -29,8 +28,8 @@ export default function Home() {
         <div className="lg:col-span-2">
           <Card title="Factures proforma récentes">
             <RecentQuotes />
-            <Link href="/devis" className="mt-3 inline-block text-sm font-medium text-brand-700 hover:underline">
-              Voir toutes les factures proforma →
+            <Link href="/devis" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
+              Voir toutes les factures proforma <ArrowRight className="size-4" />
             </Link>
           </Card>
         </div>
@@ -43,7 +42,7 @@ export default function Home() {
                     <Icon className="size-4" />
                   </span>
                   <span>
-                    <span className="block text-sm font-semibold text-stone-900">
+                    <span className="block text-sm font-medium text-stone-900">
                       {i + 1}. {label}
                     </span>
                     <span className="block text-sm text-stone-500">{text}</span>
@@ -51,12 +50,6 @@ export default function Home() {
                 </li>
               ))}
             </ol>
-          </Card>
-          <Card title="Backend">
-            <ApiStatus />
-            <p className="mt-3 text-xs text-stone-400">
-              Catalogue, relevés de prix et taxes sont facultatifs : une facture proforma peut être faite uniquement avec des lignes saisies à la main.
-            </p>
           </Card>
         </div>
       </div>

@@ -24,8 +24,10 @@ final class QuoteLayout {
 
     static List<TradeResponse> trades(List<QuoteLine> lines) {
         Map<String, Map<String, List<QuoteLine>>> tree = new LinkedHashMap<>();
+        // des qu'un corps de metier est nomme, les lignes sans section en forment un aussi : sinon elles sortiraient du recapitulatif
+        boolean anyNamed = lines.stream().anyMatch(l -> !nz(l.getSection()).isEmpty());
         for (QuoteLine l : lines)
-            tree.computeIfAbsent(nz(l.getSection()), k -> new LinkedHashMap<>()).computeIfAbsent(nz(l.getBlockTitle()), k -> new ArrayList<>()).add(l);
+            tree.computeIfAbsent(nz(l.getSection()).isEmpty() && anyNamed ? "Divers" : nz(l.getSection()), k -> new LinkedHashMap<>()).computeIfAbsent(nz(l.getBlockTitle()), k -> new ArrayList<>()).add(l);
 
         List<TradeResponse> trades = new ArrayList<>();
         int n = 0;
