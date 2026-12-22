@@ -62,9 +62,9 @@ export function SectionCard({
         )}
       </div>
 
-      <div className="overflow-x-auto p-2">
-        <table className="w-full min-w-[640px]">
-          <thead className="border-b border-stone-200">
+      <div className="@container overflow-x-auto p-2">
+        <table className="w-full @max-2xl:block">
+          <thead className="border-b border-stone-200 @max-2xl:hidden">
             <tr>
               <th className={th}>#</th>
               <th className={th}>Désignation</th>
@@ -75,7 +75,7 @@ export function SectionCard({
               <th />
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-100">
+          <tbody className="divide-y divide-stone-100 @max-2xl:block">
             {section.lines.map((l, i) => (
               <LineRow
                 key={i}

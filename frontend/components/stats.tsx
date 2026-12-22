@@ -25,7 +25,7 @@ function Stat({ label, path, href }: (typeof cards)[number]) {
 
 export function Stats() {
   return (
-    <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       {cards.map((c) => (
         <Stat key={c.label} {...c} />
       ))}

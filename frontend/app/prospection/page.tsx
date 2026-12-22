@@ -132,7 +132,7 @@ export default function Prospection() {
             <button type="button" className={btnGhost} disabled={busy !== ""} onClick={() => run(true)}>
               <RefreshCw className={`size-4 ${busy === "sites" ? "animate-spin motion-reduce:animate-none" : ""}`} /> {busy === "sites" ? "Lecture des sites en cours (jusqu'à 1-2 min)…" : "Actualiser depuis les sites"}
             </button>
-            <span className="text-xs text-stone-400">Le quartier est lu dans le texte de chaque annonce (les sites ne donnent que la ville) : le périmètre est donc approximatif.</span>
+            <span className="text-xs text-stone-500">Le quartier est lu dans le texte de chaque annonce (les sites ne donnent que la ville) : le périmètre est donc approximatif.</span>
           </div>
         </form>
       </Card>

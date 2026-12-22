@@ -21,9 +21,9 @@ export function Totals({ rows, total, label = "Total TTC" }: { rows: { label: st
     <div className="ml-auto w-full max-w-xs overflow-hidden rounded-lg border border-stone-200 text-sm">
       <dl className="space-y-1.5 p-4">
         {rows.map((r) => (
-          <div key={r.label} className="flex justify-between">
+          <div key={r.label} className="flex justify-between gap-3">
             <dt className="text-stone-500">{r.label}</dt>
-            <dd className="tabular-nums">
+            <dd className="whitespace-nowrap tabular-nums">
               {r.negative ? "-" : ""}
               {money(r.value)}
             </dd>

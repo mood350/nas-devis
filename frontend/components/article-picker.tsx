@@ -91,7 +91,7 @@ export function ArticlePicker({ onPick, onClose }: { onPick: (s: Suggestion) => 
                 {image && <img src={image} alt="" loading="lazy" className="size-12 shrink-0 rounded-md border border-stone-200 object-cover" />}
                 <span>
                 <span className="block text-sm font-medium text-stone-900">{s.name}</span>
-                {detail && <span className="block text-xs text-stone-400">{detail}</span>}
+                {detail && <span className="block text-xs text-stone-500">{detail}</span>}
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-2">
