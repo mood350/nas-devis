@@ -58,7 +58,7 @@ export function estimate(lines: Line[], discountPercent: number, transport: numb
 }
 
 export const cell =
-  "w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-stone-900 transition-colors hover:border-stone-300 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 placeholder:text-stone-300";
+  "w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-base text-stone-900 transition-colors @max-2xl:border-stone-300 sm:text-sm hover:border-stone-300 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 placeholder:text-stone-300";
 
 /** Liste de suggestions partagee par toutes les lignes de la page. */
 export function ArticleList({ suggestions }: { suggestions: Suggestion[] }) {
@@ -108,9 +108,9 @@ export function LineRow({
   const [picking, setPicking] = useState(false);
   const fromCatalogue = line.materialId !== undefined && line.suggested !== undefined && Number(line.unitPrice) === line.suggested;
   return (
-    <tr className="align-top">
+    <tr className="align-top @max-2xl:grid @max-2xl:grid-cols-[1.75rem_1fr_1fr_1fr_2.5rem] @max-2xl:py-2">
       {index !== undefined && <td className="px-2 py-2 text-sm text-stone-400">{index + 1}</td>}
-      <td className="px-1 py-1.5">
+      <td className="px-1 py-1.5 @max-2xl:col-start-2 @max-2xl:col-span-3">
         <div className="flex items-center gap-1">
           <input className={cell} list="articles" placeholder="Désignation : sable, ciment, gravier…" value={line.designation} onChange={(e) => setDesignation(e.target.value)} />
           <button
@@ -126,17 +126,20 @@ export function LineRow({
         {picking && <ArticlePicker onPick={(s) => applySuggestion(s, site, onPatch)} onClose={() => setPicking(false)} />}
         {fromCatalogue && <div className="px-2 text-xs text-emerald-700">Article du catalogue : modifiez le prix si besoin, il sera mis à jour</div>}
       </td>
-      <td className="w-24 px-1 py-1.5">
-        <input className={`${cell} text-right`} type="number" step="any" min="0.001" placeholder="Qté" value={line.quantity} onChange={(e) => onPatch({ quantity: e.target.value })} />
+      <td className="w-20 px-1 py-1.5 @max-2xl:col-start-1 @max-2xl:col-span-2 @max-2xl:row-start-2 @max-2xl:w-auto">
+        <span aria-hidden className="hidden px-2 text-xs text-stone-500 @max-2xl:block">Quantité</span>
+        <input aria-label="Quantité" className={`${cell} @2xl:min-w-20 text-right`} type="number" step="any" min="0.001" placeholder="Qté" value={line.quantity} onChange={(e) => onPatch({ quantity: e.target.value })} />
       </td>
-      <td className="w-24 px-1 py-1.5">
-        <input className={cell} placeholder="Unité" value={line.unit} disabled={line.materialId !== undefined} onChange={(e) => onPatch({ unit: e.target.value })} />
+      <td className="w-20 px-1 py-1.5 @max-2xl:col-start-3 @max-2xl:row-start-2 @max-2xl:w-auto">
+        <span aria-hidden className="hidden px-2 text-xs text-stone-500 @max-2xl:block">Unité</span>
+        <input aria-label="Unité" className={`${cell} @2xl:min-w-20`} placeholder="Unité" value={line.unit} disabled={line.materialId !== undefined} onChange={(e) => onPatch({ unit: e.target.value })} />
       </td>
-      <td className="w-36 px-1 py-1.5">
-        <input className={`${cell} text-right`} type="number" step="any" min="0" placeholder="Prix unitaire" value={line.unitPrice} onChange={(e) => onPatch({ unitPrice: e.target.value })} />
+      <td className="w-32 px-1 py-1.5 @max-2xl:col-start-4 @max-2xl:col-span-2 @max-2xl:row-start-2 @max-2xl:w-auto">
+        <span aria-hidden className="hidden px-2 text-xs text-stone-500 @max-2xl:block">Prix unitaire</span>
+        <input aria-label="Prix unitaire" className={`${cell} @2xl:min-w-24 text-right`} type="number" step="any" min="0" placeholder="Prix" value={line.unitPrice} onChange={(e) => onPatch({ unitPrice: e.target.value })} />
       </td>
-      <td className="w-36 px-2 py-2 text-right text-sm font-medium tabular-nums text-stone-900">{line.unitPrice ? money(lineTotal(line)) : ""}</td>
-      <td className="w-12 px-1 py-1.5 text-right">{action}</td>
+      <td className="w-32 px-2 py-2 text-right text-sm font-medium tabular-nums text-stone-900 @max-2xl:col-start-2 @max-2xl:col-span-3 @max-2xl:w-auto">{line.unitPrice ? money(lineTotal(line)) : ""}</td>
+      <td className="w-12 px-1 py-1.5 text-right @max-2xl:col-start-5 @max-2xl:row-start-1 @max-2xl:w-auto">{action}</td>
     </tr>
   );
 }

@@ -163,7 +163,7 @@ export default function Materiaux() {
               <Td>
                 <input
                   key={`${m.id}-${m.unitPrice}`}
-                  className={`${input} w-28 text-right`}
+                  className={`${input} min-w-28 text-right`}
                   type="number"
                   step="any"
                   min="0"

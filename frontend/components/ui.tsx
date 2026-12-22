@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { Page } from "@/lib/api";
 
 export const input =
-  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 transition-colors placeholder:text-stone-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:bg-stone-100";
+  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base text-stone-900 transition-colors sm:text-sm placeholder:text-stone-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:bg-stone-100";
 export const btn =
   "inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:cursor-not-allowed disabled:opacity-50";
 export const btnGhost =
@@ -68,7 +68,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
     <label className="block text-sm">
       <span className="mb-1.5 block text-sm font-medium text-stone-600">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-stone-400">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-stone-500">{hint}</span>}
     </label>
   );
 }
@@ -118,7 +118,7 @@ export function Empty({ children = "Aucun élément." }: { children?: ReactNode 
 
 export function Pager<T>({ page, onPage }: { page: Page<T> | null; onPage: (p: number) => void }) {
   if (!page) return null;
-  if (page.totalPages <= 1) return <p className="mt-3 text-xs text-stone-400">{page.totalElements} élément(s)</p>;
+  if (page.totalPages <= 1) return <p className="mt-3 text-xs text-stone-500">{page.totalElements} élément(s)</p>;
   return (
     <div className="mt-3 flex items-center gap-3 text-sm text-stone-600">
       <button className={btnGhost} disabled={page.page === 0} onClick={() => onPage(page.page - 1)} aria-label="Page précédente">
