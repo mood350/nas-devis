@@ -190,7 +190,9 @@ public class XlsxQuoteRenderer {
                 r++;
             }
             b.text(r++, 0, "Facture proforma établie à titre d'estimation : elle n'est pas contractuelle et ne vaut pas facture définitive.", null);
-            b.text(r++, 0, q.company().contactLine(), null);
+            b.text(r, 0, q.company().contactLine(), b.st(false, null, null, true, 9).centered()); // trop long pour une ligne a l'impression
+            sh.addMergedRegion(new CellRangeAddress(r, r, 0, 5));
+            sh.getRow(r++).setHeightInPoints(26);
             if (q.containsDemoPrices()) b.text(r, 0, "DOCUMENT DE DÉMONSTRATION - prix fictifs, sans valeur commerciale.", b.st(true, null, null, false, 10));
 
             sh.setFitToPage(true);

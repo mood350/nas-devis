@@ -233,7 +233,9 @@ class QuoteFlowTest {
                 .andExpect(jsonPath("$.lines[0].priceBasis").value(containsString("Mediane de 3")))
                 .andExpect(jsonPath("$.lines[1].priceSource").value("MANUAL"))
                 .andExpect(jsonPath("$.history.length()").value(1))
-                .andExpect(jsonPath("$.company.name").value("NAS-SARRA Immobilier"));
+                .andExpect(jsonPath("$.company.name").value("NAS-SARRA Immobilier"))
+                .andExpect(jsonPath("$.company.website").value("www.nassarraimmobilier.com"))
+                .andExpect(jsonPath("$.company.rccm").value("TG-LFW-01-2022-B12-01107"));
     }
 
     @Test

@@ -522,7 +522,7 @@ export function QuoteDetail() {
             Facture proforma établie à titre d&apos;estimation : elle n&apos;est pas contractuelle et ne vaut pas facture définitive. Prix figés à la date d&apos;établissement. Montants en francs CFA (XOF).
           </p>
           <p className="mt-1 text-center text-[11px] text-stone-500">
-            {[c.address, c.phone && `Tél : ${c.phone}`, c.email, c.nif && `NIF : ${c.nif}`, c.rccm && `RCCM : ${c.rccm}`].filter(Boolean).join(" - ")}
+            {[c.address, c.phone && `Tél : ${c.phone}`, c.email, c.website, c.nif && `NIF : ${c.nif}`, c.rccm && `RCCM : ${c.rccm}`].filter(Boolean).join(" - ")}
           </p>
         </Paper>
 

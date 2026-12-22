@@ -89,10 +89,10 @@ public class QuoteService {
 
     public record StatusChangeResponse(String from, String to, LocalDateTime at) {}
 
-    public record CompanyInfo(String name, String tagline, String address, String phone, String email, String nif, String rccm, String payment) {
+    public record CompanyInfo(String name, String tagline, String address, String phone, String email, String nif, String rccm, String payment, String website) {
         /** Coordonnees de l'entreprise sur une ligne (pied de page des documents). */
         public String contactLine() {
-            return java.util.stream.Stream.of(address, phone.isEmpty() ? "" : "Tél : " + phone, email, nif.isEmpty() ? "" : "NIF : " + nif,
+            return java.util.stream.Stream.of(address, phone.isEmpty() ? "" : "Tél : " + phone, email, website, nif.isEmpty() ? "" : "NIF : " + nif,
                     rccm.isEmpty() ? "" : "RCCM : " + rccm).filter(s -> !s.isBlank()).collect(java.util.stream.Collectors.joining(" - "));
         }
     }
@@ -124,7 +124,7 @@ public class QuoteService {
         if (!taxed && anyTax) throw new BusinessRuleException(TAXES_OFF);
         BigDecimal discount = discount(r);
         Quote q = new Quote(new CompanySnapshot(company.name(), company.tagline(), company.address(), company.phone(),
-                company.email(), company.nif(), company.rccm(), company.payment().replace("\\n", "\n")), r.clientName(), blank(r.clientAddress()), r.projectTitle(), r.siteLocation(),
+                company.email(), company.nif(), company.rccm(), company.payment().replace("\\n", "\n"), company.website()), r.clientName(), blank(r.clientAddress()), r.projectTitle(), r.siteLocation(),
                 validity(r), discount, transport(r), tax(r.transportTaxCode()), fees(r.feesPercent()));
         q.setShowTaxes(taxed);
         Map<Long, Resolved> prices = new HashMap<>(); // un materiau n'est resolu qu'une fois par operation (jamais de cache global)
@@ -342,7 +342,7 @@ public class QuoteService {
         List<TradeResponse> trades = QuoteLayout.trades(q.getLines());
         return new QuoteResponse(q.getId(), q.getVersion(), q.getQuoteNumber(), q.getStatus().name(),
                 new CompanyInfo(c.getCompanyName(), c.getCompanyTagline(), c.getCompanyAddress(), c.getCompanyPhone(),
-                        c.getCompanyEmail(), c.getCompanyNif(), c.getCompanyRccm(), c.getCompanyPayment()),
+                        c.getCompanyEmail(), c.getCompanyNif(), c.getCompanyRccm(), c.getCompanyPayment(), c.getCompanyWebsite()),
                 q.getClientName(), q.getClientAddress(), q.getProjectTitle(), q.getSiteLocation(), q.getIssueDate(),
                 q.validUntil(), q.getValidityDays(), q.getDiscountPercent(), q.getSubtotal(), q.getDiscountAmount(),
                 q.getTransportCost(), q.getFeesPercent(), q.getFeesAmount(), q.getNetHt(),
