@@ -121,13 +121,14 @@ public class XlsxQuoteRenderer {
             boolean sectioned = q.trades().stream().anyMatch(t -> !t.title().isEmpty());
             int sub = r + 1;
             b.label(r, (sectioned ? "SOUS-TOTAL GÉNÉRAL" : "Sous-total") + (q.showTaxes() ? " HT" : ""), true);
-            b.formula(r++, 5, "SUM(" + String.join(",", compress(general)) + ")", b.st(true, null, MONEY, false, 11));
+            b.sum(r++, 5, general, b.st(true, null, MONEY, false, 11)); // 0 si le brouillon n'a plus de ligne
             List<String> net = new ArrayList<>(List.of("F" + sub)); // ce qui forme le net HT hors honoraires
             if (q.discountPercent().signum() > 0) {
                 b.label(r, "Remise", false);
                 b.num(r, 3, q.discountPercent(), b.st(false, null, PCT, false, 10));
-                // shortcut: avec plusieurs taxes le serveur arrondit la remise par groupe fiscal ; on ecrit son montant tel quel (non recalcule dans Excel)
-                if (q.taxes().size() > 1) b.num(r, 5, q.discountAmount().negate(), b.st(false, null, MONEY, false, 10));
+                // shortcut: le serveur arrondit la remise par groupe fiscal ; avec plusieurs groupes on ecrit son montant tel quel (non recalcule dans Excel)
+                boolean oneGroup = q.taxes().isEmpty() || q.taxes().size() == 1 && q.taxes().get(0).base().compareTo(q.netHt().subtract(q.feesAmount())) == 0;
+                if (!oneGroup) b.num(r, 5, q.discountAmount().negate(), b.st(false, null, MONEY, false, 10));
                 else b.formula(r, 5, "-ROUND(F" + sub + "*D" + (r + 1) + "/100,2)", b.st(false, null, MONEY, false, 10));
                 net.add("F" + ++r);
             }
@@ -180,9 +181,11 @@ public class XlsxQuoteRenderer {
                     String ref = named < tradeTotals.size() ? "F" + tradeTotals.get(named++) : "F" + fees;
                     b.formula(r++, 5, ref, b.st(false, null, MONEY, false, 10));
                 }
-                b.text(r, 1, "TOTAL", b.st(true, null, null, false, 10));
-                b.formula(r, 5, "SUM(F" + first + ":F" + r + ")", b.st(true, null, MONEY, false, 10));
-                r += 2;
+                if (q.recapTotal() != null) {
+                    b.text(r, 1, "TOTAL", b.st(true, null, null, false, 10));
+                    b.formula(r++, 5, "SUM(F" + first + ":F" + (r - 1) + ")", b.st(true, null, MONEY, false, 10));
+                }
+                r++;
             }
             if (!q.company().payment().isBlank()) {
                 b.text(r++, 0, "Conditions de règlement", b.st(true, null, null, false, 10));
@@ -219,7 +222,7 @@ public class XlsxQuoteRenderer {
         ClientAnchor a = wb.getCreationHelper().createClientAnchor();
         a.setCol1(0);
         a.setRow1(0);
-        sh.createDrawingPatriarch().createPicture(a, wb.addPicture(bytes.get(), Workbook.PICTURE_TYPE_PNG)).resize(150.0 / img.getWidth());
+        sh.createDrawingPatriarch().createPicture(a, wb.addPicture(bytes.get(), Workbook.PICTURE_TYPE_PNG)).resize(Math.min(150.0 / img.getWidth(), 50.0 / img.getHeight()));
     }
 
     /** Numeros de ligne -> « F5:F9 », « F11 » (plages consecutives regroupees). */
@@ -284,7 +287,15 @@ public class XlsxQuoteRenderer {
         /** Somme des cellules F des lignes donnees (0 si aucune). */
         void sum(int row, int col, List<Integer> rows, StyleRef s) {
             if (rows.isEmpty()) cell(row, col, s).setCellValue(0);
-            else formula(row, col, "SUM(" + String.join(",", compress(rows)) + ")", s);
+            else formula(row, col, sumOf(compress(rows)), s);
+        }
+
+        /** Excel limite une fonction a 255 arguments : au-dela, des SUM imbriquees. */
+        private static String sumOf(List<String> refs) {
+            if (refs.size() <= 255) return "SUM(" + String.join(",", refs) + ")";
+            List<String> groups = new ArrayList<>();
+            for (int i = 0; i < refs.size(); i += 255) groups.add(sumOf(refs.subList(i, Math.min(i + 255, refs.size()))));
+            return sumOf(groups);
         }
 
         /** Libelle d'une ligne de totaux (colonne B). */

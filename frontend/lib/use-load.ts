@@ -17,6 +17,12 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[]) {
   });
 
   useEffect(() => {
+    const reload = () => setTick((t) => t + 1);
+    window.addEventListener("data-changed", reload);
+    return () => window.removeEventListener("data-changed", reload);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     loaderRef
       .current()

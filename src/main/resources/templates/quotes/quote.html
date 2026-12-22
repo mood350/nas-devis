@@ -50,7 +50,7 @@
 <div class="header">
     <table>
         <tr>
-            <td style="width: 170px;" th:if="${logo != null}"><img th:src="${logo}" alt="Logo" style="width: 150px; height: 36px;" /></td>
+            <td style="width: 170px;" th:if="${logo != null}"><img th:src="${logo}" alt="Logo" style="max-width: 150px; max-height: 50px;" /></td>
             <td th:if="${logo == null}" class="company" th:text="${quote.company.name}">NAS-SARRA Immobilier</td>
             <td th:if="${logo != null}"></td>
             <td class="title">
@@ -123,7 +123,7 @@
             <td th:text="${r.number}">1</td><td th:text="${r.title}">Menuiserie</td>
             <td class="r" th:text="${#numbers.formatDecimal(r.total, 1, 'WHITESPACE', 2, 'COMMA')}">0</td>
         </tr>
-        <tr><td></td><td><b>TOTAL</b></td><td class="r"><b th:text="${#numbers.formatDecimal(#aggregates.sum(quote.recap.![total]), 1, 'WHITESPACE', 2, 'COMMA')}">0</b></td></tr>
+        <tr th:if="${quote.recapTotal != null}"><td></td><td><b>TOTAL</b></td><td class="r"><b th:text="${#numbers.formatDecimal(quote.recapTotal, 1, 'WHITESPACE', 2, 'COMMA')}">0</b></td></tr>
         </tbody>
     </table>
 </div>

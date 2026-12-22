@@ -37,4 +37,11 @@ public class UnitConversionController {
     public ConversionResponse create(@Valid @RequestBody ConversionRequest r) {
         return service.create(r);
     }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Supprimer une conversion (pour corriger un facteur : supprimer puis redeclarer)")
+    public void delete(@PathVariable Long id) {
+        service.delete(id);
+    }
 }

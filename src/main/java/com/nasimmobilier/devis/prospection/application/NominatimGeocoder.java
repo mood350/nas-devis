@@ -9,15 +9,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 
 /** OpenStreetMap Nominatim : seule la localite saisie est envoyee, avec un agent generique (politique d'usage : 1 requete/s). */
 @Component
 public class NominatimGeocoder implements Geocoder {
 
-    // JSON simple et stable : une regex evite une dependance de plus pour deux champs
-    private static final Pattern RESULT = Pattern.compile("\"lat\":\"(-?[0-9.]+)\",\"lon\":\"(-?[0-9.]+)\".*?\"display_name\":\"([^\"]*)\"");
     private static final int MAX_CACHED = 500; // au-dela, on repart d'un cache vide
     private final Map<String, Optional<Place>> cache = new ConcurrentHashMap<>();
     private final PoliteHttp http;
@@ -35,10 +33,20 @@ public class NominatimGeocoder implements Geocoder {
         if (hit != null) return hit;
         String body = http.get("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=" + country + "&q="
                 + URLEncoder.encode(locality.trim(), StandardCharsets.UTF_8));
-        Matcher m = RESULT.matcher(body);
-        Optional<Place> place = m.find() ? Optional.of(new Place(new Geo.Point(Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2))), m.group(3))) : Optional.empty();
+        Optional<Place> place = parse(body);
         if (cache.size() >= MAX_CACHED) cache.clear();
         cache.put(key, place);
         return place;
+    }
+
+    private static Optional<Place> parse(String json) throws IOException {
+        try {
+            JsonNode first = JsonLd.MAPPER.readTree(json).path(0);
+            if (!first.has("lat") || !first.has("lon")) return Optional.empty();
+            Geo.Point point = new Geo.Point(Double.parseDouble(first.path("lat").asString("")), Double.parseDouble(first.path("lon").asString("")));
+            return Optional.of(new Place(point, first.path("display_name").asString("")));
+        } catch (JacksonException | NumberFormatException e) {
+            throw new IOException("Reponse illisible de Nominatim", e);
+        }
     }
 }

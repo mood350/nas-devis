@@ -69,7 +69,9 @@ public class QuoteService {
             @Schema(description = "Interrupteur HT/TTC/taxes ; defaut : actif si une taxe est fournie. Inactif : aucun de ces termes et aucune taxe") Boolean showTaxes,
             @Schema(description = "Obligatoire a la creation ; ignore en modification (utiliser les endpoints de lignes)") @Valid @Size(max = MAX_LINES) List<@NotNull LineRequest> lines) {}
 
-    public record QuantityRequest(@NotNull @DecimalMin("0.001") @Digits(integer = 12, fraction = 3) BigDecimal quantity) {}
+    /** Modification d'une ligne : quantite, prix unitaire ou les deux (champ absent = inchange). */
+    public record LineChange(@DecimalMin("0.001") @Digits(integer = 12, fraction = 3) BigDecimal quantity,
+                             @DecimalMin("0.00") @Digits(integer = 13, fraction = 2) BigDecimal unitPrice) {}
 
     public record LineResponse(Long id, int order, Long materialId, String designation, String unit, BigDecimal quantity,
                                BigDecimal unitPrice, BigDecimal lineTotal, String taxCode, BigDecimal taxRate,
@@ -103,6 +105,7 @@ public class QuoteService {
                                 BigDecimal subtotal, BigDecimal discountAmount, BigDecimal transportCost, BigDecimal feesPercent, BigDecimal feesAmount, BigDecimal netHt,
                                 List<TaxResponse> taxes, BigDecimal taxTotal, BigDecimal totalTtc, String totalInWords, boolean showTaxes,
                                 boolean containsDemoPrices, List<LineResponse> lines, List<TradeResponse> trades, List<RecapLine> recap,
+                                /* total du recapitulatif, nul s'il differe du total general (remise, transport, taxe) */ BigDecimal recapTotal,
                                 List<StatusChangeResponse> history) {}
 
     public record QuoteSummary(Long id, String number, String status, String clientName, String projectTitle,
@@ -186,9 +189,10 @@ public class QuoteService {
         return flushAndRespond(q);
     }
 
-    public QuoteResponse changeQuantity(Long id, Long lineId, QuantityRequest r, Long expectedVersion) {
+    public QuoteResponse changeLine(Long id, Long lineId, LineChange r, Long expectedVersion) {
+        if (r.quantity() == null && r.unitPrice() == null) throw new BusinessRuleException("Indiquez une quantite ou un prix unitaire");
         Quote q = find(id, expectedVersion);
-        q.changeQuantity(lineId, r.quantity());
+        q.changeLine(lineId, r.quantity(), r.unitPrice());
         return flushAndRespond(q);
     }
 
@@ -340,6 +344,7 @@ public class QuoteService {
     private QuoteResponse toResponse(Quote q) {
         CompanySnapshot c = q.getCompany();
         List<TradeResponse> trades = QuoteLayout.trades(q.getLines());
+        List<RecapLine> recap = QuoteLayout.recap(trades, q.getFeesPercent(), q.getFeesAmount());
         return new QuoteResponse(q.getId(), q.getVersion(), q.getQuoteNumber(), q.getStatus().name(),
                 new CompanyInfo(c.getCompanyName(), c.getCompanyTagline(), c.getCompanyAddress(), c.getCompanyPhone(),
                         c.getCompanyEmail(), c.getCompanyNif(), c.getCompanyRccm(), c.getCompanyPayment(), c.getCompanyWebsite()),
@@ -348,7 +353,7 @@ public class QuoteService {
                 q.getTransportCost(), q.getFeesPercent(), q.getFeesAmount(), q.getNetHt(),
                 q.getTaxes().stream().map(t -> new TaxResponse(t.getCode(), t.getLabel(), t.getRate(), t.getBaseAmount(), t.getTaxAmount())).toList(),
                 q.getTaxTotal(), q.getTotalTtc(), AmountInWords.of(q.getTotalTtc()), q.isShowTaxes(), q.containsDemoPrices(),
-                q.getLines().stream().map(this::toResponse).toList(), trades, QuoteLayout.recap(trades, q.getFeesPercent(), q.getFeesAmount()),
+                q.getLines().stream().map(this::toResponse).toList(), trades, recap, QuoteLayout.recapTotal(recap, q.getTotalTtc()),
                 q.getHistory().stream().map(h -> new StatusChangeResponse(h.getFromStatus() == null ? null : h.getFromStatus().name(),
                         h.getToStatus().name(), h.getChangedAt())).toList());
     }

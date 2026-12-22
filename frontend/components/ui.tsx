@@ -1,17 +1,17 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Inbox, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import type { Page } from "@/lib/api";
 
 export const input =
   "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base text-stone-900 transition-colors sm:text-sm placeholder:text-stone-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:bg-stone-100";
 export const btn =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-colors pointer-coarse:min-h-11 hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:cursor-not-allowed disabled:opacity-50";
 export const btnGhost =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50 hover:border-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-400/30 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition-colors pointer-coarse:min-h-11 hover:bg-stone-50 hover:border-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-400/30 disabled:cursor-not-allowed disabled:opacity-50";
 export const btnDanger =
-  "inline-flex items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 hover:border-red-300 disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors pointer-coarse:min-h-10 pointer-coarse:min-w-10 hover:bg-red-50 hover:border-red-300 disabled:opacity-50";
 
 export function Title({ children, sub, actions }: { children: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
   return (
@@ -49,7 +49,7 @@ export function FormGrid({ children, onSubmit, cols = 3 }: { children: ReactNode
   );
 }
 
-export function ErrorBox({ error }: { error: string | null }) {
+export function ErrorBox({ error }: { error: ReactNode }) {
   if (!error) return null;
   return (
     <div role="alert" className="my-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800">
@@ -58,9 +58,40 @@ export function ErrorBox({ error }: { error: string | null }) {
   );
 }
 
-export function Ok({ message }: { message: string | null }) {
+export function Ok({ message }: { message: ReactNode }) {
   if (!message) return null;
   return <div className="my-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">{message}</div>;
+}
+
+/**
+ * Resultat d'une action : toujours visible a l'ecran et sans decaler la page (un clic ne doit pas tomber a cote).
+ * La reussite s'efface seule, l'erreur reste jusqu'a sa fermeture ou la prochaine action.
+ */
+export function Messages({ error, ok, id }: { error: ReactNode; ok?: ReactNode; id?: string }) {
+  if (!error && !ok) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 mx-auto max-w-xl px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:pl-4">
+      {error ? <Closable key={id ?? String(error)}>{<ErrorBox error={error} />}</Closable> : null}
+      {ok ? (
+        <div key={id ?? String(ok)} className="pointer-events-auto animate-[toast_8s_forwards] shadow-lg">
+          <Ok message={ok} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Closable({ children }: { children: ReactNode }) {
+  const [closed, setClosed] = useState(false);
+  if (closed) return null;
+  return (
+    <div className="pointer-events-auto relative shadow-lg [&>div]:pr-10">
+      {children}
+      <button type="button" className="absolute right-1 top-1 rounded p-2 text-red-800" aria-label="Fermer le message" onClick={() => setClosed(true)}>
+        <X className="size-4" />
+      </button>
+    </div>
+  );
 }
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {

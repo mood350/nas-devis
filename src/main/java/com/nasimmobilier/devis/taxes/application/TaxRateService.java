@@ -22,7 +22,7 @@ import java.util.Set;
 @Transactional
 public class TaxRateService {
 
-    public record TaxRateRequest(@Schema(description = "Identifiant libre choisi par l'entreprise", example = "TVA") @NotBlank @Size(max = 30) String code,
+    public record TaxRateRequest(@Schema(description = "Identifiant libre choisi par l'entreprise", example = "TVA") @NotBlank @Size(max = 30) @Pattern(regexp = "[A-Za-z0-9_-]+", message = "lettres, chiffres, _ et - seulement") String code,
                                  @Schema(example = "Taux a confirmer avec le comptable") @NotBlank @Size(max = 100) String label,
                                  @Schema(description = "Taux en % a faire valider avant usage", example = "0") @NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal ratePercent) {}
 

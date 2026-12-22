@@ -1,6 +1,7 @@
 package com.nasimmobilier.devis.units.application;
 
 import com.nasimmobilier.devis.shared.BusinessRuleException;
+import com.nasimmobilier.devis.shared.NotFoundException;
 import com.nasimmobilier.devis.shared.PageQuery;
 import com.nasimmobilier.devis.shared.PageResponse;
 import com.nasimmobilier.devis.units.domain.UnitConversion;
@@ -43,6 +44,10 @@ public class UnitConversionService {
         c.setToUnitId(r.toUnitId());
         c.setFactor(r.factor());
         return toResponse(repository.saveAndFlush(c));
+    }
+
+    public void delete(Long id) {
+        repository.delete(repository.findById(id).orElseThrow(() -> new NotFoundException("Conversion", id)));
     }
 
     @Transactional(readOnly = true)

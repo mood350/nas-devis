@@ -154,6 +154,7 @@ class QuoteFlowTest {
         byte[] docx = mvc.perform(get("/api/quotes/" + id(q) + "/docx")).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(docx))) {
             assertEquals(4, doc.getTables().size(), "en-tete, lignes, recapitulatif, signatures");
+            assertEquals(1, doc.getHeaderList().get(0).getAllPictures().size(), "filigrane");
             assertTrue(doc.getTables().get(2).getText().contains("Honoraires suivi de chantier"));
         }
         // Excel : les totaux sont des formules vivantes qui reproduisent ceux du serveur, et suivent une quantite modifiee
@@ -746,6 +747,67 @@ class QuoteFlowTest {
             assertTrue(all.contains("Chantier : Lomé - Agoè") && all.contains("TOTAL GÉNÉRAL") && all.contains("Frais de transport"));
         }
         mvc.perform(get("/api/quotes/999999/pdf")).andExpect(status().isNotFound());
+    }
+
+    /** Excel refuse d'ouvrir un classeur contenant « SUM() » ; plus de 255 arguments faisait echouer l'export. */
+    @Test
+    void excelStaysReadableForEmptyAndVeryLargeQuotes() throws Exception {
+        String empty = create("/api/quotes", "{\"clientName\":\"C\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"discountPercent\":5,\"lines\":[" + MANUAL_LINE + "]}");
+        long line = ((Number) JsonPath.read(empty, "$.lines[0].id")).longValue();
+        mvc.perform(delete("/api/quotes/" + id(empty) + "/lines/" + line)).andExpect(status().isOk());
+        StringBuilder trades = new StringBuilder();
+        for (int i = 0; i < 300; i++)
+            trades.append(i == 0 ? "" : ",").append("{\"section\":\"Corps ").append(i).append("\",\"designation\":\"A\",\"unit\":\"u\",\"quantity\":1,\"unitPrice\":10}");
+        String large = create("/api/quotes", "{\"clientName\":\"C\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"lines\":[" + trades + "]}");
+        for (String q : new String[]{empty, large}) {
+            byte[] xlsx = mvc.perform(get("/api/quotes/" + id(q) + "/xlsx")).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+            try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+                for (Row row : wb.getSheetAt(0))
+                    for (var cell : row)
+                        if (cell.getCellType() == org.apache.poi.ss.usermodel.CellType.FORMULA)
+                            assertFalse(cell.getCellFormula().contains("SUM()"), cell.getAddress().formatAsString());
+                double expected = q.equals(large) ? 3000 : 0;
+                assertEquals(expected, valueOfRow(wb.getSheetAt(0), wb.getCreationHelper().createFormulaEvaluator(), "TOTAL GÉNÉRAL"), 0.001);
+            }
+        }
+    }
+
+    @Test
+    void unitPriceOfALineCanBeChangedAndSurvivesReprice() throws Exception {
+        String q = create("/api/quotes", "{\"clientName\":\"C\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",\"lines\":["
+                + "{\"materialId\":" + materialWithPrices("sac", "sac", "4800", "5000", "5200") + ",\"quantity\":2},"
+                + "{\"kind\":\"LABOUR\",\"quantity\":1000}]}");
+        long item = ((Number) JsonPath.read(q, "$.lines[0].id")).longValue(), labour = ((Number) JsonPath.read(q, "$.lines[1].id")).longValue();
+        mvc.perform(put("/api/quotes/" + id(q) + "/lines/" + item).contentType(MediaType.APPLICATION_JSON).content("{\"unitPrice\":7000}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.lines[0].quantity").value(2.0)).andExpect(jsonPath("$.lines[0].priceSource").value("MANUAL"))
+                .andExpect(jsonPath("$.totalTtc").value(15000.00));
+        mvc.perform(post("/api/quotes/" + id(q) + "/reprice")).andExpect(status().isOk()).andExpect(jsonPath("$.lines[0].unitPrice").value(7000.00));
+        mvc.perform(put("/api/quotes/" + id(q) + "/lines/" + labour).contentType(MediaType.APPLICATION_JSON).content("{\"unitPrice\":5}"))
+                .andExpect(status().isUnprocessableContent()); // un forfait se modifie par son montant
+        mvc.perform(put("/api/quotes/" + id(q) + "/lines/" + item).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void disabledArticleIsNotRepricedByTypingItsNameAndAPriceCanBeRemoved() throws Exception {
+        String name = "Article " + uid();
+        String quick = "{\"name\":\"" + name + "\",\"unit\":\"u\",\"unitPrice\":100}";
+        String a = ok("/api/materials/quick", quick);
+        long mat = id(a);
+        String body = "{\"reference\":\"" + JsonPath.<String>read(a, "$.reference") + "\",\"name\":\"" + name + "\",\"categoryId\":" + JsonPath.<Integer>read(a, "$.categoryId")
+                + ",\"unitId\":" + JsonPath.<Integer>read(a, "$.unitId") + ",\"active\":false}";
+        mvc.perform(put("/api/materials/" + mat).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        mvc.perform(post("/api/materials/quick").contentType(MediaType.APPLICATION_JSON).content(quick.replace("100", "999"))).andExpect(status().isUnprocessableContent());
+        mvc.perform(get("/api/materials/" + mat)).andExpect(jsonPath("$.unitPrice").value(100.00));
+        mvc.perform(delete("/api/materials/" + mat + "/price")).andExpect(status().isOk()).andExpect(jsonPath("$.unitPrice").doesNotExist());
+    }
+
+    @Test
+    void recapTotalIsOnlyGivenWhenItEqualsTheGrandTotal() throws Exception {
+        String lines = "\"lines\":[{\"section\":\"Peinture\",\"designation\":\"A\",\"unit\":\"u\",\"quantity\":1,\"unitPrice\":1000}]}";
+        String head = "{\"clientName\":\"C\",\"projectTitle\":\"P\",\"siteLocation\":\"Lomé\",";
+        assertEquals(1000.0, ((Number) JsonPath.read(create("/api/quotes", head + lines), "$.recapTotal")).doubleValue());
+        mvc.perform(post("/api/quotes").contentType(MediaType.APPLICATION_JSON).content(head + "\"discountPercent\":10," + lines))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.recapTotal").doesNotExist());
     }
 
     @Test

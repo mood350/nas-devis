@@ -48,7 +48,8 @@ public class MaterialService {
     public record QuickRequest(@Schema(example = "Peinture acrylique 25 kg") @NotBlank @Size(max = 200) String name,
                                @Schema(example = "seau") @NotBlank @Size(max = 20) String unit,
                                @NotNull @DecimalMin("0.00") @Digits(integer = 13, fraction = 2) BigDecimal unitPrice,
-                               @Schema(description = "Categorie a la creation ; defaut Divers", example = "Plomberie") @Size(max = 100) String category) {}
+                               @Schema(description = "Categorie a la creation ; defaut Divers", example = "Plomberie") @Size(max = 100) String category,
+                               @Schema(description = "Article deja choisi : evite de confondre deux articles de meme nom") Long materialId) {}
 
     public record ImageData(String contentType, byte[] data) {}
 
@@ -78,7 +79,7 @@ public class MaterialService {
     }
 
     public MaterialResponse quick(QuickRequest r) {
-        Material m = repository.findFirstByNameIgnoreCase(r.name().trim()).orElseGet(() -> {
+        Material m = r.materialId() != null ? find(r.materialId()) : repository.findFirstByNameIgnoreCaseOrderByActiveDesc(r.name().trim()).orElseGet(() -> {
             Material n = new Material();
             n.setReference("ART-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
             n.setName(r.name().trim());
@@ -86,11 +87,21 @@ public class MaterialService {
             n.setUnit(units.findOrCreate(r.unit()));
             return n;
         });
+        // avant tout changement : le devis serait ensuite refuse, mais le prix, lui, serait deja modifie
+        if (!m.isActive()) throw new BusinessRuleException("L'article « " + m.getName() + " » est désactivé : réactivez-le dans Matériaux");
         // un prix par sac ne doit jamais devenir un prix par kg : l'unite de l'article existant fait foi
         if (!m.getUnit().getCode().equalsIgnoreCase(r.unit().trim()))
             throw new BusinessRuleException("L'article « " + m.getName() + " » existe en unité « " + m.getUnit().getCode() + " » : gardez cette unité");
         m.changeUnitPrice(r.unitPrice());
         return toResponse(repository.saveAndFlush(m));
+    }
+
+    /** Retire le prix saisi : l'article reprend le prix issu des releves de ses fournisseurs. */
+    public MaterialResponse clearPrice(Long id) {
+        Material m = find(id);
+        m.clearUnitPrice();
+        repository.flush();
+        return toResponse(m);
     }
 
     public void saveImage(Long id, String contentType, byte[] data) {
