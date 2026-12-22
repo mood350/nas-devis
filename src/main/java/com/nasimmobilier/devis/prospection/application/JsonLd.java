@@ -11,7 +11,7 @@ import java.util.Optional;
 /** Donnees structurees (schema.org, balise JSON-LD) d'une page d'annonce : plus stables que le HTML visible. */
 final class JsonLd {
 
-    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private JsonLd() {}
 

@@ -3,13 +3,14 @@
 import { ArrowLeft, CheckCircle2, FileDown, FileSpreadsheet, FileText, Mail, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Fragment, useEffect, useState } from "react";
-import { api, errorMessage, fmtDate, money, type Page, type Quote, type Row } from "@/lib/api";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { api, ApiError, errorMessage, fmtDate, money, type Page, type Quote, type Row } from "@/lib/api";
+import { lineTaxCode } from "@/lib/quote-tax";
 import { useLoad } from "@/lib/use-load";
 import { useSuggestions } from "@/lib/use-articles";
 import { applyPatch, ArticleList, cell, emptyLine, LineRow, saveArticles, toLineRequest, type Line, type Patch } from "./line-editor";
 import { Block, Paper, Totals, th } from "./paper";
-import { Badge, btn, btnDanger, btnGhost, ErrorBox, Field, input, Ok } from "./ui";
+import { Badge, btn, btnDanger, btnGhost, ErrorBox, Field, input, Messages } from "./ui";
 
 const confidence: Record<string, string> = { HIGH: "élevée", MEDIUM: "moyenne", LOW: "faible" };
 
@@ -38,8 +39,11 @@ export function QuoteDetail() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
-  const [useVersion, setUseVersion] = useState(true);
-  const [qty, setQty] = useState<Record<number, string>>({});
+  const [edits, setEdits] = useState<Record<string, string>>({}); // saisies pas encore enregistrees : « idLigne.champ »
+  // chaque modification part apres la precedente, avec la version qu'elle a laissee : sinon 409 (quitter un champ puis « Recalculer »)
+  const latest = useRef<Quote | null>(null);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const adding = useRef(false); // un double clic ne doit pas ajouter deux lignes
   const [newLine, setNewLine] = useState<Line>(emptyLine());
   const [place, setPlace] = useState({ section: "", block: "" }); // corps de métier et bloc des lignes ajoutées
   const [forfait, setForfait] = useState({ kind: "LABOUR", amount: "" });
@@ -53,36 +57,56 @@ export function QuoteDetail() {
   const taxes = useLoad(() => api<Page<Row>>("/tax-rates?size=100"), []);
   const validTaxes = (taxes.data?.content ?? []).filter((t) => t.validated);
 
+  function show(next: Quote) {
+    // une lecture partie avant une modification ne doit pas ramener l'ancienne version
+    if (latest.current?.id === next.id && next.version < latest.current.version) return;
+    latest.current = next;
+    setQuote(next);
+  }
+
   function load() {
-    api<Quote>(`/quotes/${id}`)
+    return api<Quote>(`/quotes/${id}`)
       .then((q) => {
-        setQuote(q);
-        setHeader(headerFields(q));
+        show(q);
         setError(null);
       })
       .catch((e) => setError(errorMessage(e)));
   }
-  useEffect(load, [id]);
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
-  /** Execute une action qui renvoie le devis mis a jour. */
-  function act(fn: () => Promise<Quote>, message: string, after?: () => void) {
+  function enqueue(job: (current: Quote) => Promise<void>) {
     setError(null);
     setOk(null);
-    fn()
-      .then((q) => {
-        setOk(message);
-        setQuote(q);
-        setHeader(headerFields(q));
-        setQty({});
-        after?.();
-      })
-      .catch((e) => setError(errorMessage(e)));
+    queue.current = queue.current.then(async () => {
+      try {
+        await job(latest.current!);
+      } catch (e) {
+        setEdits({});
+        if (e instanceof ApiError && e.status === 409) {
+          await load();
+          setError("Cette facture proforma a été modifiée ailleurs (autre onglet ou appareil). Elle vient d'être rechargée : refaites votre modification.");
+        } else setError(errorMessage(e));
+      }
+    });
+    return queue.current;
+  }
+
+  /** Execute une action qui renvoie le devis mis a jour. */
+  function act(fn: (current: Quote, version: string) => Promise<Quote>, message: string | ((next: Quote, before: Quote) => string), after?: () => void) {
+    return enqueue(async (before) => {
+      const next = await fn(before, `?version=${before.version}`);
+      show(next);
+      setOk(typeof message === "function" ? message(next, before) : message);
+      after?.();
+    });
   }
 
   if (!quote) return <ErrorBox error={error} />;
   const q = quote;
   const draft = q.status === "DRAFT";
-  const v = useVersion ? `?version=${q.version}` : "";
   const num = (s: string) => (s === "" ? undefined : Number(s));
 
   const placement = { section: place.section.trim() || undefined, block: place.block.trim() || undefined };
@@ -94,23 +118,74 @@ export function QuoteDetail() {
     if (!newLine.designation.trim()) return setError("Indiquez la désignation de la ligne.");
     if (newLine.unitPrice === "" || !(Number(newLine.quantity) > 0) || (newLine.materialId === undefined && !newLine.unit.trim()))
       return setError("Indiquez la quantité, l'unité et le prix unitaire de la nouvelle ligne.");
+    if (adding.current) return;
+    adding.current = true;
     act(
-      async () => api<Quote>(`/quotes/${q.id}/lines${v}`, { body: { ...toLineRequest((await saveArticles([newLine]))[0]), ...placement } }),
+      async (cur, v) => api<Quote>(`/quotes/${q.id}/lines${v}`, { body: { ...toLineRequest((await saveArticles([newLine]))[0], lineTaxCode(cur)), ...placement } }),
       "Ligne ajoutée.",
       () => setNewLine(emptyLine()),
-    );
+    ).finally(() => (adding.current = false));
   }
 
   function addForfait() {
     if (!(Number(forfait.amount) > 0)) return setError("Indiquez le montant du forfait (supérieur à 0).");
-    act(() => api<Quote>(`/quotes/${q.id}/lines${v}`, { body: { ...placement, kind: forfait.kind, quantity: Number(forfait.amount) } }), forfait.kind === "LABOUR" ? "Main d'œuvre ajoutée." : "Transport ajouté.", () => setForfait({ ...forfait, amount: "" }));
+    if (adding.current) return;
+    adding.current = true;
+    act(
+      (cur, v) => api<Quote>(`/quotes/${q.id}/lines${v}`, { body: { ...placement, kind: forfait.kind, quantity: Number(forfait.amount), taxCode: lineTaxCode(cur) } }),
+      forfait.kind === "LABOUR" ? "Main d'œuvre ajoutée." : "Transport ajouté.",
+      () => setForfait({ ...forfait, amount: "" }),
+    ).finally(() => (adding.current = false));
   }
 
-  function commitQty(lineId: number, current: number) {
-    const value = qty[lineId];
-    if (value === undefined || Number(value) === current) return;
-    if (!(Number(value) > 0)) return setError("La quantité doit être supérieure à 0.");
-    act(() => api<Quote>(`/quotes/${q.id}/lines/${lineId}${v}`, { method: "PUT", body: { quantity: Number(value) } }), "Quantité modifiée.");
+  /** Enregistre une quantite, un montant de forfait ou un prix unitaire quand on quitte le champ. */
+  function commit(lineId: number, field: "quantity" | "unitPrice", current: number) {
+    const key = `${lineId}.${field}`;
+    const value = edits[key];
+    if (value === undefined) return;
+    const forget = () => setEdits((e) => Object.fromEntries(Object.entries(e).filter(([k, v]) => k !== key || v !== value)));
+    if (value !== "" && Number(value) === current) return forget();
+    if (value === "" || !(field === "quantity" ? Number(value) > 0 : Number(value) >= 0)) {
+      forget();
+      return setError(field === "quantity" ? "La quantité ou le montant doit être supérieur à 0." : "Indiquez un prix unitaire (0 ou plus).");
+    }
+    act(
+      (_, v) => api<Quote>(`/quotes/${q.id}/lines/${lineId}${v}`, { method: "PUT", body: { [field]: Number(value) } }),
+      field === "quantity" ? "Enregistré." : "Prix modifié sur cette facture proforma : « Recalculer les prix » le conservera.",
+      forget,
+    );
+  }
+
+  function editable(lineId: number, field: "quantity" | "unitPrice", current: number) {
+    const key = `${lineId}.${field}`;
+    return {
+      type: "number",
+      inputMode: "decimal" as const,
+      step: "any",
+      min: field === "quantity" ? "0.001" : "0",
+      value: edits[key] ?? String(current),
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEdits((all) => ({ ...all, [key]: e.target.value })),
+      onBlur: () => commit(lineId, field, current),
+      onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => e.key === "Enter" && e.currentTarget.blur(),
+    };
+  }
+
+  function reprice() {
+    act(
+      (_, v) => api<Quote>(`/quotes/${q.id}/reprice${v}`, { method: "POST" }),
+      (next, before) =>
+        next.totalTtc === before.totalTtc
+          ? "Prix vérifiés : le total ne change pas (les prix saisis à la main sont conservés)."
+          : `Prix recalculés : total ${money(before.totalTtc)} → ${money(next.totalTtc)}.`,
+    );
+  }
+
+  function remove() {
+    if (!confirm(draft ? "Supprimer ce brouillon ?" : "Supprimer cette facture proforma émise ? Elle sera masquée de la liste (suppression douce).")) return;
+    enqueue(async (cur) => {
+      await api(`/quotes/${q.id}?version=${cur.version}`, { method: "DELETE" });
+      router.push("/devis");
+    });
   }
 
   const rows: { label: string; value: number; negative?: boolean }[] = [{ label: (q.recap.length > 0 ? "SOUS-TOTAL GÉNÉRAL" : "Sous-total") + (q.showTaxes ? " HT" : ""), value: q.subtotal }];
@@ -123,7 +198,7 @@ export function QuoteDetail() {
   return (
     <>
       <ArticleList suggestions={suggestions} />
-      <div className="sticky top-0 z-10 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-[#f4f7fa]/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+      <div className="top-0 z-10 -mx-4 mb-6 md:sticky flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-[#f4f7fa]/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
         <div className="flex flex-wrap items-center gap-3">
           <Link href="/devis" className="inline-flex items-center gap-1 text-sm text-stone-500 hover:text-brand-700">
             <ArrowLeft className="size-4" /> Factures proforma
@@ -147,39 +222,31 @@ export function QuoteDetail() {
               <Mail className="size-4" /> Envoyer au client
             </button>
           )}
-          {(
-            <>
-              <button className={btnGhost} onClick={() => setEditHeader(!editHeader)}>
-                <Pencil className="size-4" /> Modifier les infos
-              </button>
-              <button className={btnGhost} title="Recalcule les prix des articles du catalogue" onClick={() => act(() => api<Quote>(`/quotes/${q.id}/reprice${v}`, { method: "POST" }), "Prix du catalogue recalculés.")}>
-                <RefreshCw className="size-4" /> Recalculer les prix
-              </button>
-              {draft && (
-                <button className={btn} onClick={() => confirm("Émettre cette facture proforma ? Elle restera modifiable.") && act(() => api<Quote>(`/quotes/${q.id}/issue${v}`, { method: "POST" }), "Facture proforma émise.")}>
-                  <CheckCircle2 className="size-4" /> Émettre
-                </button>
-              )}
-              <button
-                className={btnDanger}
-                aria-label="Supprimer la facture proforma"
-                onClick={() =>
-                  confirm(draft ? "Supprimer ce brouillon ?" : "Supprimer cette facture proforma émise ? Elle sera masquée de la liste (suppression douce).") &&
-                  api(`/quotes/${q.id}${v}`, { method: "DELETE" })
-                    .then(() => router.push("/devis"))
-                    .catch((e) => setError(errorMessage(e)))
-                }
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            </>
+          <button
+            className={btnGhost}
+            onClick={() => {
+              setHeader(headerFields(q)); // a l'ouverture seulement : les autres actions n'effacent plus ce qu'on est en train de taper
+              setEditHeader(!editHeader);
+            }}
+          >
+            <Pencil className="size-4" /> Modifier les infos
+          </button>
+          <button className={btnGhost} title="Recalcule les prix des articles du catalogue" onClick={reprice}>
+            <RefreshCw className="size-4" /> Recalculer les prix
+          </button>
+          {draft && (
+            <button className={btn} onClick={() => confirm("Émettre cette facture proforma ? Elle restera modifiable.") && act((_, v) => api<Quote>(`/quotes/${q.id}/issue${v}`, { method: "POST" }), "Facture proforma émise.")}>
+              <CheckCircle2 className="size-4" /> Émettre
+            </button>
           )}
+          <button className={btnDanger} aria-label="Supprimer la facture proforma" onClick={remove}>
+            <Trash2 className="size-3.5" />
+          </button>
         </div>
       </div>
 
       <div className="mx-auto max-w-4xl">
-        <ErrorBox error={error} />
-        <Ok message={ok} />
+        <Messages error={error} ok={ok} />
         {mailOpen && (
           <form
             className="mb-6 grid gap-4 rounded-xl border border-brand-200 bg-brand-50/50 p-5"
@@ -224,7 +291,7 @@ export function QuoteDetail() {
             onSubmit={(e) => {
               e.preventDefault();
               act(
-                () =>
+                (_, v) =>
                   api<Quote>(`/quotes/${q.id}${v}`, {
                     method: "PUT",
                     body: {
@@ -238,6 +305,7 @@ export function QuoteDetail() {
                       feesPercent: num(header.feesPercent),
                       showTaxes: !!header.showTaxes,
                       taxCode: header.showTaxes && header.taxCode !== "" ? header.taxCode : undefined,
+                      transportTaxCode: header.showTaxes && header.taxCode !== "" ? header.taxCode : undefined,
                     },
                   }),
                 "Informations modifiées.",
@@ -322,6 +390,7 @@ export function QuoteDetail() {
               <option key={t} value={t} />
             ))}
           </datalist>
+          <p className="mb-2 text-xs text-stone-500">Touchez une quantité, un montant ou un prix pour le modifier : c&apos;est enregistré dès que vous quittez le champ.</p>
           <div className="@container overflow-x-auto">
             <table className="w-full @max-2xl:block">
               <thead className="border-b border-stone-200 @max-2xl:hidden">
@@ -349,7 +418,11 @@ export function QuoteDetail() {
                     {t.rows.map((r) => {
                       const l = r.lineId == null ? undefined : lineById.get(r.lineId);
                       const remove = r.lineId != null && (
-                        <button className={btnDanger} aria-label="Retirer la ligne" onClick={() => act(() => api<Quote>(`/quotes/${q.id}/lines/${r.lineId}${v}`, { method: "DELETE" }), "Ligne retirée.")}>
+                        <button
+                          className={btnDanger}
+                          aria-label="Retirer la ligne"
+                          onClick={() => confirm(`Retirer la ligne « ${r.label} » ?`) && act((_, v) => api<Quote>(`/quotes/${q.id}/lines/${r.lineId}${v}`, { method: "DELETE" }), "Ligne retirée.")}
+                        >
                           <Trash2 className="size-3.5" />
                         </button>
                       );
@@ -382,23 +455,13 @@ export function QuoteDetail() {
                             </td>
                             <td className="px-1 py-1.5 text-right text-xs text-stone-500 @max-2xl:hidden">montant</td>
                             <td className="w-36 px-1 py-1.5 @max-2xl:w-28 @max-2xl:shrink-0">
-                              <input
-                                aria-label={`Montant : ${r.label}`}
-                                className={`${cell} @2xl:min-w-28 text-right`}
-                                type="number"
-                                step="any"
-                                min="0.001"
-                                value={qty[r.lineId!] ?? String(r.total)}
-                                onChange={(e) => setQty({ ...qty, [r.lineId!]: e.target.value })}
-                                onBlur={() => commitQty(r.lineId!, r.total ?? 0)}
-                                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                              />
+                              <input aria-label={`Montant : ${r.label}`} className={`${cell} @2xl:min-w-28 text-right`} {...editable(r.lineId!, "quantity", r.total ?? 0)} />
                             </td>
                             <td className="w-12 px-1 py-1.5 text-right @max-2xl:shrink-0">{remove}</td>
                           </tr>
                         );
                       return (
-                        <tr key={r.number} className="align-top @max-2xl:grid @max-2xl:grid-cols-[2rem_5rem_2.5rem_1fr_2.5rem]">
+                        <tr key={r.number} className="align-top @max-2xl:grid @max-2xl:grid-cols-[2rem_5rem_2.5rem_1fr_3rem]">
                           <td className="px-2 py-2.5 text-sm text-stone-400">{r.number}</td>
                           <td className="px-2 py-2.5 text-sm @max-2xl:col-span-3">
                             <div className="font-medium text-stone-900">{r.label}</div>
@@ -411,20 +474,12 @@ export function QuoteDetail() {
                             )}
                           </td>
                           <td className="w-28 px-1 py-1.5 text-right text-sm tabular-nums @max-2xl:col-start-2 @max-2xl:row-start-2 @max-2xl:w-auto">
-                            <input
-                              aria-label={`Quantité : ${r.label}`}
-                              className={`${cell} text-right`}
-                              type="number"
-                              step="any"
-                              min="0.001"
-                              value={qty[r.lineId!] ?? String(r.quantity)}
-                              onChange={(e) => setQty({ ...qty, [r.lineId!]: e.target.value })}
-                              onBlur={() => commitQty(r.lineId!, r.quantity ?? 0)}
-                              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                            />
+                            <input aria-label={`Quantité : ${r.label}`} className={`${cell} @2xl:min-w-16 text-right`} {...editable(r.lineId!, "quantity", r.quantity ?? 0)} />
                           </td>
                           <td className="px-2 py-2.5 text-sm text-stone-500 @max-2xl:col-start-3 @max-2xl:row-start-2 @max-2xl:px-0">{r.unit}</td>
-                          <td className="px-2 py-2.5 text-right text-sm tabular-nums @max-2xl:col-start-4 @max-2xl:col-span-2 @max-2xl:row-start-2 @max-2xl:whitespace-nowrap @max-2xl:text-stone-500 @max-2xl:before:content-['×_']">{money(r.unitPrice)}</td>
+                          <td className="w-32 px-1 py-1.5 text-sm @max-2xl:col-start-4 @max-2xl:col-span-2 @max-2xl:row-start-2 @max-2xl:flex @max-2xl:w-auto @max-2xl:items-center @max-2xl:gap-1 @max-2xl:text-stone-500 @max-2xl:before:content-['×']">
+                            <input aria-label={`Prix unitaire : ${r.label}`} className={`${cell} @2xl:min-w-28 @max-2xl:max-w-40 text-right tabular-nums`} {...editable(r.lineId!, "unitPrice", r.unitPrice ?? 0)} />
+                          </td>
                           <td className="px-2 py-2.5 text-right text-sm font-medium tabular-nums text-stone-900 @max-2xl:col-start-2 @max-2xl:col-span-4 @max-2xl:row-start-3 @max-2xl:whitespace-nowrap">{money(r.total)}</td>
                           <td className="w-12 px-1 py-1.5 text-right @max-2xl:col-start-5 @max-2xl:row-start-1 @max-2xl:w-auto">{remove}</td>
                         </tr>
@@ -451,6 +506,7 @@ export function QuoteDetail() {
                   site={q.siteLocation}
                   suggestions={suggestions}
                   onPatch={(p: Patch) => setNewLine((l) => applyPatch(l, p))}
+                  onEnter={addLine}
                   action={
                     <button type="button" className={`${btn} @max-2xl:px-2`} aria-label="Ajouter la ligne" onClick={addLine}>
                       <Plus className="size-4" />
@@ -465,7 +521,7 @@ export function QuoteDetail() {
                         <option value="LABOUR">Main d&apos;œuvre</option>
                         <option value="TRANSPORT">Transport</option>
                       </select>
-                      <input className={`${input} max-w-40 text-right`} type="number" min="0" step="any" placeholder="Montant (FCFA)" value={forfait.amount} onChange={(e) => setForfait({ ...forfait, amount: e.target.value })} />
+                      <input className={`${input} max-w-40 text-right`} type="number" min="0" step="any" placeholder="Montant (FCFA)" value={forfait.amount} onChange={(e) => setForfait({ ...forfait, amount: e.target.value })} onKeyDown={(e) => e.key === "Enter" && addForfait()} />
                       <button type="button" className={btnGhost} onClick={addForfait}>
                         <Plus className="size-4" /> Ajouter le forfait
                       </button>
@@ -503,11 +559,13 @@ export function QuoteDetail() {
                       <td className="px-2 py-1.5 text-right tabular-nums">{money(r.total)}</td>
                     </tr>
                   ))}
-                  <tr className="bg-brand-50 font-bold">
-                    <td />
-                    <td className="px-2 py-1.5">TOTAL</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{money(q.recap.reduce((a, r) => a + r.total, 0))}</td>
-                  </tr>
+                  {q.recapTotal != null && (
+                    <tr className="bg-brand-50 font-bold">
+                      <td />
+                      <td className="px-2 py-1.5">TOTAL</td>
+                      <td className="px-2 py-1.5 text-right tabular-nums">{money(q.recapTotal)}</td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -526,12 +584,6 @@ export function QuoteDetail() {
           </p>
         </Paper>
 
-        {(
-          <label className="mt-4 flex items-center gap-2 text-xs text-stone-500" title="Envoie ?version=… : 409 si la facture proforma a changé depuis (autre onglet)">
-            <input type="checkbox" className="accent-brand-600" checked={useVersion} onChange={(e) => setUseVersion(e.target.checked)} />
-            Contrôle de version (refuse la modification si quelqu&apos;un a modifié la facture proforma entre-temps)
-          </label>
-        )}
         <div className="mt-4 text-xs text-stone-500">
           Historique :{" "}
           {q.history.map((h, i) => (

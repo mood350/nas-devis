@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_DB: nasimmobilier
       POSTGRES_USER: nasim
@@ -13,6 +14,7 @@ services:
       retries: 10
   app:
     build: .
+    restart: unless-stopped # redemarre apres un plantage ou un redemarrage de la machine
     env_file: .env # COMPANY_*, PRICING_*, QUOTE_* ; les valeurs de `environment:` ci-dessous restent prioritaires
     depends_on:
       db:

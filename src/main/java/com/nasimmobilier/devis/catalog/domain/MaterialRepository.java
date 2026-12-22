@@ -11,7 +11,8 @@ import java.util.Optional;
 
 public interface MaterialRepository extends JpaRepository<Material, Long>, JpaSpecificationExecutor<Material> {
 
-    Optional<Material> findFirstByNameIgnoreCase(String name);
+    /** L'article actif d'abord : un homonyme desactive ne doit pas bloquer la saisie. */
+    Optional<Material> findFirstByNameIgnoreCaseOrderByActiveDesc(String name);
 
     /** category et unit sont charges par jointure : pas de N+1 a l'affichage de la page. */
     @Override

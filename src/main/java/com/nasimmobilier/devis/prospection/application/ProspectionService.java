@@ -206,11 +206,13 @@ public class ProspectionService {
 
     /** Lit les nouvelles annonces d'un site (celles deja connues ne sont jamais relues) ; une panne d'un site n'arrete pas les autres. */
     private void refresh(ListingSource source, List<String> categories, int maxNew, Run run) {
-        int budget = maxNew;
-        for (String category : categories) {
-            if (!source.categories().containsKey(category)) continue;
+        List<String> mine = categories.stream().filter(source.categories()::containsKey).toList();
+        int left = maxNew;
+        for (int i = 0; i < mine.size(); i++) {
+            String category = mine.get(i);
+            // chaque categorie a sa part : sinon la premiere prend tout ; ce qu'elle n'utilise pas passe aux suivantes
+            int budget = (int) Math.ceil((double) left / (mine.size() - i));
             int done = run.done++;
-            if (budget <= 0) continue;
             if (run.late()) return;
             String step = source.name() + " / " + source.categories().get(category);
             progress = new Progress(step + " : liste des annonces", done, run.total);
@@ -227,7 +229,8 @@ public class ProspectionService {
             for (Card card : cards) {
                 if (known.contains(card.url())) continue;
                 if (budget-- <= 0 || run.late()) break;
-                progress = new Progress(step + " : lecture de la nouvelle annonce " + (maxNew - budget), done, run.total);
+                left--;
+                progress = new Progress(step + " : lecture de la nouvelle annonce " + (maxNew - left), done, run.total);
                 try {
                     Detail d = source.detail(card).orElse(new Detail(""));
                     if (d.description().isBlank()) { // page incomplete : non gardee, relue a la prochaine actualisation

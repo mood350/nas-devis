@@ -59,6 +59,12 @@ public class MaterialController {
         return service.quick(r);
     }
 
+    @DeleteMapping("/{id}/price")
+    @Operation(summary = "Retirer le prix saisi sur l'article : les releves de prix s'appliquent de nouveau")
+    public MaterialResponse clearPrice(@PathVariable Long id) {
+        return service.clearPrice(id);
+    }
+
     @GetMapping("/{id}/image")
     @Operation(summary = "Photo de l'article")
     @ApiResponse(responseCode = "404", description = "Pas de photo")

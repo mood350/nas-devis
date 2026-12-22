@@ -3,17 +3,88 @@
 import { ArrowLeft, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, errorMessage, type Page, type Quote, type Row } from "@/lib/api";
+import { dataChanged, notify } from "@/lib/notify";
 import { useLoad } from "@/lib/use-load";
 import { resolvePrice, useSuggestions } from "@/lib/use-articles";
 import { ArticleList, estimate, saveArticles, toLineRequest, type Line } from "@/components/line-editor";
 import { Block, Paper, Totals } from "@/components/paper";
 import { emptySection, forfaits, SectionCard, sectionTotal, type Section } from "@/components/section-editor";
-import { Badge, btn, btnGhost, ErrorBox, Field, input } from "@/components/ui";
+import { Badge, btn, btnGhost, Field, input, Messages } from "@/components/ui";
 
 const EMPTY_CLIENT = { clientName: "", clientAddress: "", projectTitle: "", siteLocation: "" };
 const EMPTY_OPTIONS = { validityDays: "", discountPercent: "", transportCost: "", taxCode: "", feesPercent: "", showTaxes: false };
+
+type Form = { c: typeof EMPTY_CLIENT; opt: typeof EMPTY_OPTIONS; sections: Section[] };
+/** La saisie en cours est aussi gardee dans le navigateur (onglet ferme, telephone verrouille, facture incomplete). */
+const STORE = "nouvelle-facture"; // shortcut: une seule saisie par navigateur, deux onglets se la partagent
+let saving = false; // hors du composant : « Enregistrer » et l'enregistrement en quittant ne doivent pas creer deux factures
+
+const isEmpty = (f: Form) => JSON.stringify(f) === JSON.stringify({ c: EMPTY_CLIENT, opt: EMPTY_OPTIONS, sections: [emptySection()] });
+const filledLines = (s: Section) => s.lines.filter((l) => l.designation.trim());
+
+/** Ce qui manque pour enregistrer, ou null. */
+function problem({ c, sections }: Form): string | null {
+  if (!c.clientName.trim() || !c.projectTitle.trim() || !c.siteLocation.trim()) return "Indiquez le nom du client, l'objet et la ville du chantier.";
+  if (sections.some((s) => s.lines.some((l) => !l.designation.trim() && l.unitPrice !== ""))) return "Une ligne a un prix mais pas de désignation.";
+  const all = sections.flatMap(filledLines);
+  if (all.length === 0) return "Ajoutez au moins une ligne (désignation, quantité et prix).";
+  const missing = all.find((l) => l.unitPrice === "" || !(Number(l.quantity) > 0) || (l.materialId === undefined && !l.unit.trim()));
+  return missing ? `Ligne « ${missing.designation} » : indiquez la quantité, l'unité et le prix unitaire.` : null;
+}
+
+/** Les articles saisis a la main sont gardes au catalogue, puis les lignes sont envoyees par corps de metier. */
+async function createQuote({ c, opt, sections }: Form): Promise<Quote> {
+  const saved: Line[] = await saveArticles(sections.flatMap(filledLines));
+  let n = 0;
+  const lines = sections.flatMap((s) => {
+    const place = { section: s.trade.trim() || undefined, block: s.block.trim() || undefined };
+    const items = filledLines(s).map(() => ({ ...toLineRequest(saved[n++]), ...place }));
+    const forfait = (kind: "TRANSPORT" | "LABOUR", amount: string) => (Number(amount) > 0 ? [{ ...place, kind, quantity: Number(amount) }] : []);
+    return [...items, ...forfait("TRANSPORT", s.transport), ...forfait("LABOUR", s.labour)];
+  });
+  const num = (v: string) => (v === "" ? undefined : Number(v));
+  return api<Quote>("/quotes", {
+    body: {
+      clientName: c.clientName,
+      clientAddress: c.clientAddress || undefined,
+      projectTitle: c.projectTitle,
+      siteLocation: c.siteLocation,
+      validityDays: num(opt.validityDays),
+      discountPercent: num(opt.discountPercent),
+      transportCost: num(opt.transportCost),
+      feesPercent: num(opt.feesPercent),
+      showTaxes: opt.showTaxes,
+      taxCode: (opt.showTaxes && opt.taxCode) || undefined,
+      transportTaxCode: (opt.showTaxes && opt.taxCode) || undefined,
+      lines,
+    },
+  });
+}
+
+/** Quitter la page enregistre un brouillon. Incomplete ou serveur injoignable : la saisie reste dans le navigateur. */
+async function saveOnLeave(reset: () => void, setBusy: (busy: boolean) => void) {
+  const stored = localStorage.getItem(STORE);
+  if (!stored || saving) return;
+  const form = JSON.parse(stored) as Form;
+  const back = { href: "/devis/nouveau", label: "Reprendre la saisie" };
+  const why = problem(form);
+  if (why) return notify({ text: `Pas encore enregistrée. ${why} Votre saisie est gardée.`, link: back });
+  saving = true;
+  setBusy(true);
+  try {
+    const q = await createQuote(form);
+    reset();
+    dataChanged();
+    notify({ text: `Brouillon ${q.number} enregistré.`, link: { href: `/devis/${q.id}`, label: "Ouvrir" } });
+  } catch (e) {
+    notify({ text: `Brouillon non enregistré : ${errorMessage(e)} Votre saisie est gardée.`, error: true, link: back });
+  } finally {
+    saving = false;
+    setBusy(false);
+  }
+}
 
 export default function NouveauDevis() {
   const router = useRouter();
@@ -26,9 +97,52 @@ export default function NouveauDevis() {
   const [sections, setSections] = useState<Section[]>([emptySection()]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const form: Form = { c, opt, sections };
+
+  function reset() {
+    localStorage.removeItem(STORE);
+    setC(EMPTY_CLIENT);
+    setOpt(EMPTY_OPTIONS);
+    setSections([emptySection()]);
+  }
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(STORE);
+      if (stored) {
+        const f = JSON.parse(stored) as Form;
+        /* eslint-disable react-hooks/set-state-in-effect -- le navigateur n'est lisible qu'apres le rendu serveur */
+        setC(f.c);
+        setOpt(f.opt);
+        setSections(f.sections);
+      }
+    } catch {
+      localStorage.removeItem(STORE);
+    }
+    setRestored(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    const current = { c, opt, sections };
+    if (isEmpty(current)) localStorage.removeItem(STORE);
+    else localStorage.setItem(STORE, JSON.stringify(current));
+  }, [restored, c, opt, sections]);
+
+  // Next.js garde la page quittee et arrete ses effets : c'est le signal que l'utilisateur est parti
+  useEffect(
+    () => () => {
+      setTimeout(() => {
+        // differe, car l'adresse n'a pas forcement deja change
+        if (location.pathname !== "/devis/nouveau") saveOnLeave(reset, setBusy);
+      });
+    },
+    [],
+  );
 
   const setSection = (i: number, s: Section | ((s: Section) => Section)) => setSections((ss) => ss.map((x, j) => (j !== i ? x : typeof s === "function" ? s(x) : s)));
-  const filledLines = (s: Section) => s.lines.filter((l) => l.designation.trim());
   const taxRate = opt.showTaxes ? Number(validTaxes.find((t) => t.code === opt.taxCode)?.ratePercent ?? 0) : 0;
   const est = estimate(
     sections.flatMap(filledLines),
@@ -61,47 +175,21 @@ export default function NouveauDevis() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const all = sections.flatMap((s) => filledLines(s).map((l) => ({ l, s })));
-    if (all.length === 0) return setError("Ajoutez au moins une ligne (désignation, quantité et prix).");
-    const missing = all.find(({ l }) => l.unitPrice === "" || !(Number(l.quantity) > 0) || (l.materialId === undefined && !l.unit.trim()));
-    if (missing) return setError(`Ligne « ${missing.l.designation} » : indiquez la quantité, l'unité et le prix unitaire.`);
+    const why = problem(form);
+    if (why) return setError(why);
+    if (saving) return;
+    saving = true;
     setBusy(true);
     setError(null);
     try {
-      // les articles saisis à la main sont gardés au catalogue, puis les lignes sont envoyées par corps de métier
-      const saved: Line[] = await saveArticles(all.map(({ l }) => l));
-      let n = 0;
-      const lines = sections.flatMap((s) => {
-        const place = { section: s.trade.trim() || undefined, block: s.block.trim() || undefined };
-        const items = filledLines(s).map(() => ({ ...toLineRequest(saved[n++]), ...place }));
-        const forfait = (kind: "TRANSPORT" | "LABOUR", amount: string) => (Number(amount) > 0 ? [{ ...place, kind, quantity: Number(amount) }] : []);
-        return [...items, ...forfait("TRANSPORT", s.transport), ...forfait("LABOUR", s.labour)];
-      });
-      const num = (v: string) => (v === "" ? undefined : Number(v));
-      const q = await api<Quote>("/quotes", {
-        body: {
-          clientName: c.clientName,
-          clientAddress: c.clientAddress || undefined,
-          projectTitle: c.projectTitle,
-          siteLocation: c.siteLocation,
-          validityDays: num(opt.validityDays),
-          discountPercent: num(opt.discountPercent),
-          transportCost: num(opt.transportCost),
-          feesPercent: num(opt.feesPercent),
-          showTaxes: opt.showTaxes,
-          taxCode: (opt.showTaxes && opt.taxCode) || undefined,
-          transportTaxCode: (opt.showTaxes && opt.taxCode) || undefined,
-          lines,
-        },
-      });
-      // Next.js garde l'etat de la page quittee : on vide le formulaire pour qu'il soit neuf au prochain devis
-      setC(EMPTY_CLIENT);
-      setOpt(EMPTY_OPTIONS);
-      setSections([emptySection()]);
+      const q = await createQuote(form);
+      reset(); // Next.js garde l'etat de la page quittee : le formulaire doit etre neuf au prochain devis
+      dataChanged();
       router.push(`/devis/${q.id}`);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
+      saving = false;
       setBusy(false);
     }
   }
@@ -113,7 +201,8 @@ export default function NouveauDevis() {
   if (taxRate > 0) rows.push({ label: `Taxe (${taxRate} %)`, value: est.tax });
 
   return (
-    <form onSubmit={submit}>
+    // Entree dans un champ ne doit pas enregistrer une facture a moitie saisie
+    <form onSubmit={submit} onKeyDown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && e.preventDefault()}>
       <ArticleList suggestions={suggestions} />
       <div className="sticky top-0 z-10 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-[#f4f7fa]/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -124,15 +213,26 @@ export default function NouveauDevis() {
           <Badge tone="amber">Brouillon</Badge>
         </div>
         <div className="flex gap-2">
-          <Link href="/devis" className={btnGhost}>
-            Annuler
-          </Link>
-          <button className={btn} disabled={busy}>
+          <button
+            type="button"
+            className={btnGhost}
+            disabled={busy}
+            onClick={() => {
+              if (!isEmpty(form) && !confirm("Abandonner cette saisie ? Rien ne sera enregistré.")) return;
+              reset();
+              router.push("/devis");
+            }}
+          >
+            Abandonner
+          </button>
+          <button className={btn} disabled={busy || !restored}>
             {busy ? "Enregistrement…" : "Enregistrer la facture proforma"}
           </button>
         </div>
       </div>
 
+      <fieldset disabled={busy || !restored} className="min-w-0">{/* pas de saisie avant que la page soit prete : elle serait effacee */}
+      <p className="mb-3 text-center text-xs text-stone-500">Si vous quittez cette page, la facture proforma est enregistrée en brouillon dès qu&apos;elle est complète.</p>
       <Paper>
         <h1 className="mb-6 text-xl font-bold sm:text-3xl tracking-tight text-stone-900">FACTURE PROFORMA QUANTITATIVE ET ESTIMATIVE</h1>
 
@@ -223,9 +323,8 @@ export default function NouveauDevis() {
           </div>
         </div>
       </Paper>
-      <div className="mx-auto mt-4 max-w-4xl">
-        <ErrorBox error={error} />
-      </div>
+      </fieldset>
+      <Messages error={error} />
     </form>
   );
 }
