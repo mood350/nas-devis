@@ -183,7 +183,7 @@ Deux variables sont **obligatoires** : `DB_USER` et `DB_PASSWORD` (aucune valeur
 |---|---|---|
 | `DB_USER`, `DB_PASSWORD` | accès à PostgreSQL | **obligatoires** |
 | `DB_URL` | URL JDBC | `jdbc:postgresql://localhost:5432/nasimmobilier` |
-| `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_PHONE`, `COMPANY_EMAIL`, `COMPANY_NIF`, `COMPANY_RCCM`, `COMPANY_PAYMENT` | identité imprimée sur les devis | `NAS-SARRA Immobilier`, `Lome, Togo`, vides |
+| `COMPANY_NAME`, `COMPANY_ADDRESS`, `COMPANY_PHONE`, `COMPANY_EMAIL`, `COMPANY_WEBSITE`, `COMPANY_NIF`, `COMPANY_RCCM`, `COMPANY_PAYMENT` | identité imprimée sur les devis | `NAS-SARRA Immobilier`, `Lome, Togo`, coordonnées de l'entreprise (`application.properties`), règlement vide |
 | `COMPANY_LOGO` | logo PNG | `classpath:logo.png` (un exemple à remplacer) |
 | `PRICING_MAX_AGE_DAYS` | âge maximum d'un relevé de prix | `90` |
 | `PRICING_MIN_OBSERVATIONS` | nombre minimum de relevés | `2` |

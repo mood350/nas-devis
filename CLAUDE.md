@@ -32,7 +32,7 @@ Points qui demandent de lire plusieurs fichiers :
 - **Suppression douce** : seulement `quotes` (brouillons et émis) et `quote_templates`, via `deleted_at` + `@SQLRestriction`. Hors cascade des enfants.
 
 ## Base de données
-Flyway (`src/main/resources/db/migration`, actuellement V1–V17) ; Hibernate en `ddl-auto=validate`. Ne jamais modifier une migration déjà appliquée : en ajouter une. Le SQL doit fonctionner sur PostgreSQL **et** H2 (mode PostgreSQL, utilisé par les tests ; pas d'index partiels).
+Flyway (`src/main/resources/db/migration`, actuellement V1–V18) ; Hibernate en `ddl-auto=validate`. Ne jamais modifier une migration déjà appliquée : en ajouter une. Le SQL doit fonctionner sur PostgreSQL **et** H2 (mode PostgreSQL, utilisé par les tests ; pas d'index partiels).
 
 ## Workflow Git
 `main` est protégé : PR obligatoire, check CI `build` requis. Une branche `feature/...` ou `fix/...` par évolution, PR, puis squash-merge. Ne pas committer ni pousser sans demande explicite. Aucun secret versionné (`.env` est ignoré ; `.env.example` n'a que des placeholders).

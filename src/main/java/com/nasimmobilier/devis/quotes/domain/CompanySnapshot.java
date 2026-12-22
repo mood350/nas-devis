@@ -29,4 +29,6 @@ public class CompanySnapshot {
     private String companyRccm;
     @Column(name = "company_payment", nullable = false, length = 1000)
     private String companyPayment;
+    @Column(name = "company_website", nullable = false)
+    private String companyWebsite;
 }
