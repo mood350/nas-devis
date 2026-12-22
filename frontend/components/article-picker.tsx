@@ -72,15 +72,15 @@ export function ArticlePicker({ onPick, onClose }: { onPick: (s: Suggestion) => 
       <ul className="max-h-[55vh] overflow-y-auto">
         {groups.map(([category, items]) => (
           <li key={category}>
-            <div className="sticky top-0 z-10 flex items-center justify-between bg-brand-50 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-brand-800">
-              {category} <span className="font-normal normal-case text-brand-600">{items.length}</span>
+            <div className="sticky top-0 z-10 flex items-center justify-between bg-brand-50 px-4 py-1.5 text-xs font-medium text-brand-800">
+              {category} <span className="font-normal tabular-nums text-brand-600">{items.length}</span>
             </div>
             <ul className="divide-y divide-stone-100">
         {items.map(({ s, detail, image }) => (
           <li key={`${s.materialId ?? "c"}-${s.name}`}>
             <button
               type="button"
-              className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition hover:bg-brand-50"
+              className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-brand-50"
               onClick={() => {
                 onPick(s);
                 dialog.current?.close();

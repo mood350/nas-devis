@@ -12,7 +12,7 @@ export function RecentQuotes() {
       <ErrorBox error={error} />
       {data && data.content.length === 0 && <Empty>Aucune facture proforma pour le moment : créez la première.</Empty>}
       {data && data.content.length > 0 && (
-        <Table head={["Numéro", "Doit", "Date", "Statut", "Total"]}>
+        <Table head={["Numéro", "Doit", "Date", "Statut", "Total (FCFA)"]}>
           {data.content.map((d) => (
             <tr key={String(d.id)}>
               <Td>

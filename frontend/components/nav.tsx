@@ -25,7 +25,7 @@ export function Sidebar() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="NAS-SARRA Immobilier" className="h-9 w-auto" />
         </div>
-        <div className="text-xs font-medium uppercase tracking-wide text-brand-300">Factures proforma BTP</div>
+        <div className="text-xs text-brand-300">Factures proforma BTP</div>
       </div>
       <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible lg:pb-0">
         {items.map(({ href, label, icon: Icon }) => (
@@ -42,7 +42,7 @@ export function Sidebar() {
         ))}
       </nav>
       <div className="hidden border-t border-brand-800 p-3 lg:block">
-        <a href="/swagger-ui.html" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-200 transition hover:bg-brand-800 hover:text-white">
+        <a href="/swagger-ui.html" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-200 transition-colors hover:bg-brand-800 hover:text-white">
           <SquareArrowOutUpRight className="size-4.5" />
           Swagger (API)
         </a>

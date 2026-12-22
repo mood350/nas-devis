@@ -58,7 +58,7 @@ export function estimate(lines: Line[], discountPercent: number, transport: numb
 }
 
 export const cell =
-  "w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-stone-900 transition hover:border-stone-300 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 placeholder:text-stone-300";
+  "w-full rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-stone-900 transition-colors hover:border-stone-300 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 placeholder:text-stone-300";
 
 /** Liste de suggestions partagee par toutes les lignes de la page. */
 export function ArticleList({ suggestions }: { suggestions: Suggestion[] }) {
@@ -117,7 +117,7 @@ export function LineRow({
             type="button"
             title="Rechercher un matériau"
             aria-label="Rechercher un matériau"
-            className="shrink-0 rounded-md border border-stone-200 p-1.5 text-stone-500 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
+            className="shrink-0 rounded-md border border-stone-200 p-1.5 text-stone-500 transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
             onClick={() => setPicking(true)}
           >
             <Search className="size-4" />
