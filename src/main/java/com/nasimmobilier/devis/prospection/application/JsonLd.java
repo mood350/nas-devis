@@ -42,6 +42,7 @@ final class JsonLd {
     }
 
     static BigDecimal number(JsonNode n) {
+        if (n.isNumber()) return new BigDecimal(n.decimalValue().toPlainString()); // en texte, un grand nombre s'ecrit « 4.5E7 »
         String s = text(n).replaceAll("[^0-9.]", "");
         return s.isEmpty() ? null : new BigDecimal(s);
     }
