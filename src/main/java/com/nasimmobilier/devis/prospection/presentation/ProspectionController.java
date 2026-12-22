@@ -2,6 +2,7 @@ package com.nasimmobilier.devis.prospection.presentation;
 
 import com.nasimmobilier.devis.prospection.application.ProspectionService;
 import com.nasimmobilier.devis.prospection.application.ProspectionService.Category;
+import com.nasimmobilier.devis.prospection.application.ProspectionService.Progress;
 import com.nasimmobilier.devis.prospection.application.ProspectionService.SearchRequest;
 import com.nasimmobilier.devis.prospection.application.ProspectionService.SearchResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +29,12 @@ public class ProspectionController {
     @Operation(summary = "Categories proposees par les sites branches")
     public List<Category> categories() {
         return service.categories();
+    }
+
+    @GetMapping("/progress")
+    @Operation(summary = "Avancement de l'actualisation en cours (reponse vide hors lecture des sites)")
+    public Progress progress() {
+        return service.progress();
     }
 
     @PostMapping("/search")
