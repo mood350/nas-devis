@@ -102,6 +102,25 @@ class ProspectionServiceTest {
         assertEquals(2, refusals.size(), "la 2e actualisation a bien eu lieu, et chaque appel imbriqué a été refusé");
     }
 
+    /** L'ecran suit la lecture : etape renseignee pendant, effacee apres. */
+    @Test
+    void progressIsVisibleOnlyWhileSitesAreRead() {
+        var holder = new ProspectionService[1];
+        var seen = new ArrayList<ProspectionService.Progress>();
+        Fake ok = new Fake() {
+            Detail read(Card c) {
+                seen.add(holder[0].progress());
+                return new Detail("Quartier Kégué");
+            }
+        };
+        holder[0] = new ProspectionService(List.of(ok), CENTER, NO_PLACES, repo());
+
+        holder[0].search(new SearchRequest("Kégué", 5.0, List.of("appartements"), null, true, 10));
+
+        assertEquals(new ProspectionService.Progress("Ok / Appartements : lecture de la nouvelle annonce 3", 0, 1), seen.get(2));
+        assertNull(holder[0].progress());
+    }
+
     /** Un prix « 1.500.000 » ou une adresse inattendue dans UNE annonce ne doit pas faire perdre toute la lecture. */
     @Test
     void oneMalformedAdDoesNotStopTheRefresh() {

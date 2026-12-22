@@ -39,7 +39,7 @@ export default function Devis() {
           {list.data?.content.map((d) => (
             <tr key={String(d.id)}>
               <Td>
-                <Link href={`/devis/${d.id}`} className="font-semibold text-brand-700 hover:underline">
+                <Link href={`/devis/${d.id}`} className="whitespace-nowrap font-semibold text-brand-700 hover:underline">
                   {String(d.number)}
                 </Link>
               </Td>

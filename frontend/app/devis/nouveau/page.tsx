@@ -115,8 +115,8 @@ export default function NouveauDevis() {
   return (
     <form onSubmit={submit}>
       <ArticleList suggestions={suggestions} />
-      <div className="sticky top-0 z-10 -mx-4 mb-6 flex items-center justify-between gap-3 border-b border-stone-200 bg-[#f4f7fa]/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
-        <div className="flex items-center gap-3">
+      <div className="sticky top-0 z-10 -mx-4 mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-[#f4f7fa]/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Link href="/devis" className="inline-flex items-center gap-1 text-sm text-stone-500 hover:text-brand-700">
             <ArrowLeft className="size-4" /> Factures proforma
           </Link>
@@ -134,7 +134,7 @@ export default function NouveauDevis() {
       </div>
 
       <Paper>
-        <h1 className="mb-6 text-3xl font-bold tracking-tight text-stone-900">FACTURE PROFORMA QUANTITATIVE ET ESTIMATIVE</h1>
+        <h1 className="mb-6 text-xl font-bold sm:text-3xl tracking-tight text-stone-900">FACTURE PROFORMA QUANTITATIVE ET ESTIMATIVE</h1>
 
         <div className="mb-8 grid gap-4 sm:grid-cols-2">
           <Block title="Doit">
@@ -174,7 +174,7 @@ export default function NouveauDevis() {
           <Plus className="size-4" /> Ajouter un corps de métier
         </button>
         {sections.length > 1 && (
-          <p className="mt-2 text-xs text-stone-400">
+          <p className="mt-2 text-xs text-stone-500">
             {sections.map((s, i) => `${s.trade.trim() || `Corps ${i + 1}`} : ${sectionTotal(s).toLocaleString("fr-FR")}`).join(" · ")}
           </p>
         )}
@@ -188,7 +188,7 @@ export default function NouveauDevis() {
               <input type="checkbox" className="mt-1" checked={opt.showTaxes} onChange={(e) => setOpt({ ...opt, showTaxes: e.target.checked, taxCode: e.target.checked ? opt.taxCode : "" })} />
               <span>
                 <span className="font-medium text-stone-700">Afficher HT / TTC et appliquer une taxe (TVA…)</span>
-                <span className="block text-xs text-stone-400">Décoché : aucun terme HT, TTC ou taxe sur la facture proforma.</span>
+                <span className="block text-xs text-stone-500">Décoché : aucun terme HT, TTC ou taxe sur la facture proforma.</span>
               </span>
             </label>
             {opt.showTaxes && (

@@ -59,12 +59,16 @@ public class ProspectionService {
 
     public record Category(String slug, String label) {}
 
+    /** Avancement de l'actualisation en cours : done sur total couples (site, categorie) deja lus. */
+    public record Progress(String step, int done, int total) {}
+
     private static final List<String> HOUSING = List.of("appartements", "villas", "chambres");
 
     /** Duree maximale d'une actualisation (l'ecran abandonne apres 3 minutes) ; modifiable par les tests. */
     long budgetMs = 120_000;
     /** Une seule actualisation a la fois : en lancer en boucle occuperait tous les threads et surchargerait les sites. */
     private final AtomicBoolean refreshing = new AtomicBoolean();
+    private volatile Progress progress;
 
     private final List<ListingSource> sources;
     private final Geocoder geocoder;
@@ -75,6 +79,11 @@ public class ProspectionService {
         Map<String, String> all = new LinkedHashMap<>();
         sources.forEach(s -> s.categories().forEach(all::putIfAbsent));
         return all.entrySet().stream().map(e -> new Category(e.getKey(), e.getValue())).toList();
+    }
+
+    /** Nul hors lecture des sites. */
+    public Progress progress() {
+        return progress;
     }
 
     public SearchResponse search(SearchRequest r) {
@@ -90,10 +99,12 @@ public class ProspectionService {
         if (Boolean.TRUE.equals(r.refresh())) {
             if (!refreshing.compareAndSet(false, true))
                 throw new BusinessRuleException("Une actualisation est déjà en cours : réessayez dans quelques minutes");
+            run.total = (int) sources.stream().mapToLong(s -> categories.stream().filter(s.categories()::containsKey).count()).sum();
             try {
                 for (ListingSource s : sources) refresh(s, categories, r.maxNew() != null ? r.maxNew() : 20, run);
                 repository.deleteOlderThan(LocalDateTime.now().minusDays(FRESH_DAYS)); // apres la lecture : seules les annonces disparues des listes vieillissent
             } finally {
+                progress = null;
                 refreshing.set(false);
             }
         }
@@ -168,7 +179,7 @@ public class ProspectionService {
     }
 
     private static final class Run {
-        int scanned, added;
+        int scanned, added, done, total;
         final long deadline;
         private boolean interrupted;
         final List<String> errors = new ArrayList<>();
@@ -197,8 +208,12 @@ public class ProspectionService {
     private void refresh(ListingSource source, List<String> categories, int maxNew, Run run) {
         int budget = maxNew;
         for (String category : categories) {
-            if (!source.categories().containsKey(category) || budget <= 0) continue;
+            if (!source.categories().containsKey(category)) continue;
+            int done = run.done++;
+            if (budget <= 0) continue;
             if (run.late()) return;
+            String step = source.name() + " / " + source.categories().get(category);
+            progress = new Progress(step + " : liste des annonces", done, run.total);
             List<Card> cards;
             try {
                 cards = source.cards(category, PAGES_PER_CATEGORY);
@@ -212,6 +227,7 @@ public class ProspectionService {
             for (Card card : cards) {
                 if (known.contains(card.url())) continue;
                 if (budget-- <= 0 || run.late()) break;
+                progress = new Progress(step + " : lecture de la nouvelle annonce " + (maxNew - budget), done, run.total);
                 try {
                     Detail d = source.detail(card).orElse(new Detail(""));
                     if (d.description().isBlank()) { // page incomplete : non gardee, relue a la prochaine actualisation

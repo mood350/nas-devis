@@ -9,7 +9,7 @@ export function Paper({ children }: { children: ReactNode }) {
 export function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="rounded-lg border border-stone-200 p-4">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-400">{title}</div>
+      <div className="mb-3 text-base font-semibold text-stone-900">{title}</div>
       {children}
     </div>
   );
@@ -21,9 +21,9 @@ export function Totals({ rows, total, label = "Total TTC" }: { rows: { label: st
     <div className="ml-auto w-full max-w-xs overflow-hidden rounded-lg border border-stone-200 text-sm">
       <dl className="space-y-1.5 p-4">
         {rows.map((r) => (
-          <div key={r.label} className="flex justify-between">
+          <div key={r.label} className="flex justify-between gap-3">
             <dt className="text-stone-500">{r.label}</dt>
-            <dd className="tabular-nums">
+            <dd className="whitespace-nowrap tabular-nums">
               {r.negative ? "-" : ""}
               {money(r.value)}
             </dd>
@@ -32,10 +32,10 @@ export function Totals({ rows, total, label = "Total TTC" }: { rows: { label: st
       </dl>
       <div className="flex items-baseline justify-between bg-brand-800 px-4 py-3 text-white">
         <span className="text-sm text-stone-300">{label}</span>
-        <span className="text-xl font-bold tabular-nums">{money(total)}</span>
+        <span className="text-xl font-semibold tabular-nums">{money(total)}</span>
       </div>
     </div>
   );
 }
 
-export const th = "px-2 py-2 text-left text-xs font-semibold uppercase tracking-wide text-stone-400";
+export const th = "px-2 py-2 text-left text-xs font-medium text-stone-500";

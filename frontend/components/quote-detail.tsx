@@ -290,11 +290,11 @@ export function QuoteDetail() {
         <Paper>
           <div className="mb-8 flex flex-wrap items-start justify-between gap-6">
             <img src="/logo.png" alt={c.name} className="h-12 w-auto" />
-            <div className="text-right">
-              <h1 className="text-3xl font-bold tracking-tight text-stone-900">FACTURE PROFORMA</h1>
+            <div className="ml-auto text-right">
+              <h1 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">FACTURE PROFORMA</h1>
               <div className="text-sm font-medium text-stone-700">{q.number}</div>
-              <div className="mt-1 text-xs text-stone-400">Établi le {fmtDate(q.issueDate)}</div>
-              <div className="text-xs text-stone-400">Valable jusqu&apos;au {fmtDate(q.validUntil)}</div>
+              <div className="mt-1 text-xs text-stone-500">Établi le {fmtDate(q.issueDate)}</div>
+              <div className="text-xs text-stone-500">Valable jusqu&apos;au {fmtDate(q.validUntil)}</div>
             </div>
           </div>
 
@@ -322,9 +322,9 @@ export function QuoteDetail() {
               <option key={t} value={t} />
             ))}
           </datalist>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px]">
-              <thead className="border-b border-stone-200">
+          <div className="@container overflow-x-auto">
+            <table className="w-full @max-2xl:block">
+              <thead className="border-b border-stone-200 @max-2xl:hidden">
                 <tr>
                   <th className={th}>N°</th>
                   <th className={th}>Désignation</th>
@@ -335,11 +335,11 @@ export function QuoteDetail() {
                   <th />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
+              <tbody className="divide-y divide-stone-100 @max-2xl:block">
                 {q.trades.map((t) => (
                   <Fragment key={`${t.numeral}-${t.title}`}>
                     {t.title && (
-                      <tr className="bg-[#f6efe7]">
+                      <tr className="bg-[#f6efe7] @max-2xl:flex">
                         <td className="px-2 py-2 text-sm font-bold text-stone-900">{t.numeral}.</td>
                         <td colSpan={6} className="px-2 py-2 text-sm font-bold uppercase text-stone-900">
                           {t.title}
@@ -355,7 +355,7 @@ export function QuoteDetail() {
                       );
                       if (r.kind === "BLOCK_TITLE")
                         return (
-                          <tr key={r.number} className="bg-brand-50">
+                          <tr key={r.number} className="bg-brand-50 @max-2xl:flex">
                             <td className="px-2 py-2 text-sm text-stone-500">{r.number}</td>
                             <td colSpan={6} className="px-2 py-2 text-sm font-semibold text-brand-800">
                               {r.label}
@@ -364,26 +364,27 @@ export function QuoteDetail() {
                         );
                       if (r.kind === "PURCHASES" || r.kind === "SUBTOTAL")
                         return (
-                          <tr key={r.number} className={r.kind === "SUBTOTAL" ? "bg-brand-50 font-bold" : "italic text-stone-500"}>
+                          <tr key={r.number} className={`@max-2xl:flex ${r.kind === "SUBTOTAL" ? "bg-brand-50 font-bold" : "italic text-stone-500"}`}>
                             <td className="px-2 py-2 text-sm">{r.number}</td>
-                            <td colSpan={4} className="px-2 py-2 text-sm">
+                            <td colSpan={4} className="px-2 py-2 text-sm @max-2xl:flex-1">
                               {r.label}
                             </td>
                             <td className="px-2 py-2 text-right text-sm tabular-nums">{money(r.total)}</td>
-                            <td />
+                            <td className="@max-2xl:hidden" />
                           </tr>
                         );
                       if (r.kind === "TRANSPORT" || r.kind === "LABOUR")
                         return (
-                          <tr key={r.number} className="align-top">
+                          <tr key={r.number} className="align-top @max-2xl:flex">
                             <td className="px-2 py-2.5 text-sm text-stone-400">{r.number}</td>
-                            <td colSpan={3} className="px-2 py-2.5 text-sm text-stone-900">
+                            <td colSpan={3} className="px-2 py-2.5 text-sm text-stone-900 @max-2xl:flex-1">
                               {r.label}
                             </td>
-                            <td className="px-1 py-1.5 text-right text-xs text-stone-400">montant</td>
-                            <td className="w-36 px-1 py-1.5">
+                            <td className="px-1 py-1.5 text-right text-xs text-stone-500 @max-2xl:hidden">montant</td>
+                            <td className="w-36 px-1 py-1.5 @max-2xl:w-28 @max-2xl:shrink-0">
                               <input
-                                className={`${cell} text-right`}
+                                aria-label={`Montant : ${r.label}`}
+                                className={`${cell} @2xl:min-w-28 text-right`}
                                 type="number"
                                 step="any"
                                 min="0.001"
@@ -393,24 +394,25 @@ export function QuoteDetail() {
                                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                               />
                             </td>
-                            <td className="w-12 px-1 py-1.5 text-right">{remove}</td>
+                            <td className="w-12 px-1 py-1.5 text-right @max-2xl:shrink-0">{remove}</td>
                           </tr>
                         );
                       return (
-                        <tr key={r.number} className="align-top">
+                        <tr key={r.number} className="align-top @max-2xl:grid @max-2xl:grid-cols-[2rem_5rem_2.5rem_1fr_2.5rem]">
                           <td className="px-2 py-2.5 text-sm text-stone-400">{r.number}</td>
-                          <td className="px-2 py-2.5 text-sm">
+                          <td className="px-2 py-2.5 text-sm @max-2xl:col-span-3">
                             <div className="font-medium text-stone-900">{r.label}</div>
                             {l && (l.priceSource === "CATALOG" || l.priceSource === "ARTICLE" || l.demoPrice) && (
-                              <div className="text-xs text-stone-400" title={l.priceBasis ?? ""}>
+                              <div className="text-xs text-stone-500" title={l.priceBasis ?? ""}>
                                 {l.priceSource === "ARTICLE" && "Prix de l'article du catalogue"}
                                 {l.priceSource === "CATALOG" && `Prix du catalogue${l.priceConfidence ? ` · confiance ${confidence[l.priceConfidence] ?? l.priceConfidence}` : ""}`}
                                 {l.demoPrice && <span className="ml-1 font-semibold text-red-600">démo</span>}
                               </div>
                             )}
                           </td>
-                          <td className="w-28 px-1 py-1.5 text-right text-sm tabular-nums">
+                          <td className="w-28 px-1 py-1.5 text-right text-sm tabular-nums @max-2xl:col-start-2 @max-2xl:row-start-2 @max-2xl:w-auto">
                             <input
+                              aria-label={`Quantité : ${r.label}`}
                               className={`${cell} text-right`}
                               type="number"
                               step="any"
@@ -421,22 +423,22 @@ export function QuoteDetail() {
                               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                             />
                           </td>
-                          <td className="px-2 py-2.5 text-sm text-stone-500">{r.unit}</td>
-                          <td className="px-2 py-2.5 text-right text-sm tabular-nums">{money(r.unitPrice)}</td>
-                          <td className="px-2 py-2.5 text-right text-sm font-medium tabular-nums text-stone-900">{money(r.total)}</td>
-                          <td className="w-12 px-1 py-1.5 text-right">{remove}</td>
+                          <td className="px-2 py-2.5 text-sm text-stone-500 @max-2xl:col-start-3 @max-2xl:row-start-2 @max-2xl:px-0">{r.unit}</td>
+                          <td className="px-2 py-2.5 text-right text-sm tabular-nums @max-2xl:col-start-4 @max-2xl:col-span-2 @max-2xl:row-start-2 @max-2xl:whitespace-nowrap @max-2xl:text-stone-500 @max-2xl:before:content-['×_']">{money(r.unitPrice)}</td>
+                          <td className="px-2 py-2.5 text-right text-sm font-medium tabular-nums text-stone-900 @max-2xl:col-start-2 @max-2xl:col-span-4 @max-2xl:row-start-3 @max-2xl:whitespace-nowrap">{money(r.total)}</td>
+                          <td className="w-12 px-1 py-1.5 text-right @max-2xl:col-start-5 @max-2xl:row-start-1 @max-2xl:w-auto">{remove}</td>
                         </tr>
                       );
                     })}
                   </Fragment>
                 ))}
-                <tr className="bg-stone-50">
-                  <td colSpan={7} className="px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-stone-500">
+                <tr className="bg-stone-50 @max-2xl:block">
+                  <td colSpan={7} className="@max-2xl:block px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-stone-500">
                     Ajouter à un corps de métier
                   </td>
                 </tr>
-                <tr className="bg-stone-50">
-                  <td colSpan={7} className="px-2 pb-2">
+                <tr className="bg-stone-50 @max-2xl:block">
+                  <td colSpan={7} className="@max-2xl:block px-2 pb-2">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <input className={input} list="trades" placeholder="Corps de métier (ex. Électricité)" value={place.section} onChange={(e) => setPlace({ ...place, section: e.target.value })} />
                       <input className={input} list="blocks" placeholder="Sous-titre du bloc (facultatif)" value={place.block} onChange={(e) => setPlace({ ...place, block: e.target.value })} />
@@ -450,13 +452,13 @@ export function QuoteDetail() {
                   suggestions={suggestions}
                   onPatch={(p: Patch) => setNewLine((l) => applyPatch(l, p))}
                   action={
-                    <button type="button" className={btn} aria-label="Ajouter la ligne" onClick={addLine}>
+                    <button type="button" className={`${btn} @max-2xl:px-2`} aria-label="Ajouter la ligne" onClick={addLine}>
                       <Plus className="size-4" />
                     </button>
                   }
                 />
-                <tr className="bg-stone-50">
-                  <td colSpan={7} className="px-2 py-2">
+                <tr className="bg-stone-50 @max-2xl:block">
+                  <td colSpan={7} className="@max-2xl:block px-2 py-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-stone-500">Forfait du bloc :</span>
                       <select className={`${input} max-w-44`} value={forfait.kind} onChange={(e) => setForfait({ ...forfait, kind: e.target.value })}>
@@ -476,7 +478,7 @@ export function QuoteDetail() {
 
           <div className="mt-8">
             <Totals rows={rows} total={q.totalTtc} label={q.showTaxes ? "Total TTC" : "TOTAL GÉNÉRAL"} />
-            {q.showTaxes && q.taxes.length === 0 && <p className="mt-2 text-right text-xs text-stone-400">Aucune taxe appliquée.</p>}
+            {q.showTaxes && q.taxes.length === 0 && <p className="mt-2 text-right text-xs text-stone-500">Aucune taxe appliquée.</p>}
             <p className="mt-4 text-sm italic text-stone-600">
               Arrêtée la présente facture proforma à la somme de : <b>{q.totalInWords}</b>.
             </p>
@@ -516,21 +518,21 @@ export function QuoteDetail() {
               {c.payment}
             </div>
           )}
-          <p className="mt-6 text-xs text-stone-400">
+          <p className="mt-6 text-xs text-stone-500">
             Facture proforma établie à titre d&apos;estimation : elle n&apos;est pas contractuelle et ne vaut pas facture définitive. Prix figés à la date d&apos;établissement. Montants en francs CFA (XOF).
           </p>
-          <p className="mt-1 text-center text-[11px] text-stone-400">
-            {[c.address, c.phone && `Tél : ${c.phone}`, c.email, c.nif && `NIF : ${c.nif}`, c.rccm && `RCCM : ${c.rccm}`].filter(Boolean).join(" - ")}
+          <p className="mt-1 text-center text-[11px] text-stone-500">
+            {[c.address, c.phone && `Tél : ${c.phone}`, c.email, c.website, c.nif && `NIF : ${c.nif}`, c.rccm && `RCCM : ${c.rccm}`].filter(Boolean).join(" - ")}
           </p>
         </Paper>
 
         {(
-          <label className="mt-4 flex items-center gap-2 text-xs text-stone-400" title="Envoie ?version=… : 409 si la facture proforma a changé depuis (autre onglet)">
+          <label className="mt-4 flex items-center gap-2 text-xs text-stone-500" title="Envoie ?version=… : 409 si la facture proforma a changé depuis (autre onglet)">
             <input type="checkbox" className="accent-brand-600" checked={useVersion} onChange={(e) => setUseVersion(e.target.checked)} />
             Contrôle de version (refuse la modification si quelqu&apos;un a modifié la facture proforma entre-temps)
           </label>
         )}
-        <div className="mt-4 text-xs text-stone-400">
+        <div className="mt-4 text-xs text-stone-500">
           Historique :{" "}
           {q.history.map((h, i) => (
             <span key={i}>

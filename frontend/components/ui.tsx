@@ -1,23 +1,23 @@
 "use client";
 
-import { Inbox } from "lucide-react";
+import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Page } from "@/lib/api";
 
 export const input =
-  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 shadow-sm transition placeholder:text-stone-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:bg-stone-100";
+  "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base text-stone-900 transition-colors sm:text-sm placeholder:text-stone-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:bg-stone-100";
 export const btn =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:cursor-not-allowed disabled:opacity-50";
 export const btnGhost =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 shadow-sm transition hover:bg-stone-50 hover:border-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-400/30 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50 hover:border-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-400/30 disabled:cursor-not-allowed disabled:opacity-50";
 export const btnDanger =
-  "inline-flex items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-50 hover:border-red-300 disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-50 hover:border-red-300 disabled:opacity-50";
 
 export function Title({ children, sub, actions }: { children: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight text-stone-900">{children}</h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight text-stone-900">{children}</h1>
         {sub && <p className="mt-1 max-w-3xl text-sm text-stone-500">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -66,9 +66,9 @@ export function Ok({ message }: { message: string | null }) {
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <label className="block text-sm">
-      <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-500">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-stone-600">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-stone-400">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-stone-500">{hint}</span>}
     </label>
   );
 }
@@ -81,7 +81,7 @@ const tones = {
 };
 
 export function Badge({ children, tone = "gray" }: { children: ReactNode; tone?: keyof typeof tones }) {
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${tones[tone]}`}>{children}</span>;
+  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${tones[tone]}`}>{children}</span>;
 }
 
 export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
@@ -89,7 +89,7 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
     <div className="overflow-x-auto rounded-lg border border-stone-200">
       <table className="w-full text-left text-sm">
         <thead className="bg-stone-50">
-          <tr className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+          <tr className="text-xs font-medium text-stone-500">
             {head.map((h, i) => (
               <th key={i} className="whitespace-nowrap px-3 py-2.5">
                 {h}
@@ -118,17 +118,17 @@ export function Empty({ children = "Aucun élément." }: { children?: ReactNode 
 
 export function Pager<T>({ page, onPage }: { page: Page<T> | null; onPage: (p: number) => void }) {
   if (!page) return null;
-  if (page.totalPages <= 1) return <p className="mt-3 text-xs text-stone-400">{page.totalElements} élément(s)</p>;
+  if (page.totalPages <= 1) return <p className="mt-3 text-xs text-stone-500">{page.totalElements} élément(s)</p>;
   return (
     <div className="mt-3 flex items-center gap-3 text-sm text-stone-600">
       <button className={btnGhost} disabled={page.page === 0} onClick={() => onPage(page.page - 1)} aria-label="Page précédente">
-        ←
+        <ChevronLeft className="size-4" />
       </button>
       <span>
         Page {page.page + 1} / {page.totalPages} <span className="text-stone-400">({page.totalElements})</span>
       </span>
       <button className={btnGhost} disabled={page.page + 1 >= page.totalPages} onClick={() => onPage(page.page + 1)} aria-label="Page suivante">
-        →
+        <ChevronRight className="size-4" />
       </button>
     </div>
   );

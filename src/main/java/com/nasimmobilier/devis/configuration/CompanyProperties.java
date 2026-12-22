@@ -15,5 +15,6 @@ public record CompanyProperties(
         @DefaultValue("") String nif,
         @DefaultValue("") String rccm,
         @DefaultValue("") String payment,
+        @DefaultValue("") String website,
         @DefaultValue("classpath:logo.png") Resource logo) {
 }

@@ -12,11 +12,11 @@ export function RecentQuotes() {
       <ErrorBox error={error} />
       {data && data.content.length === 0 && <Empty>Aucune facture proforma pour le moment : créez la première.</Empty>}
       {data && data.content.length > 0 && (
-        <Table head={["Numéro", "Doit", "Date", "Statut", "Total"]}>
+        <Table head={["Numéro", "Doit", "Date", "Statut", "Total (FCFA)"]}>
           {data.content.map((d) => (
             <tr key={String(d.id)}>
               <Td>
-                <Link href={`/devis/${d.id}`} className="font-semibold text-brand-700 hover:underline">
+                <Link href={`/devis/${d.id}`} className="whitespace-nowrap font-semibold text-brand-700 hover:underline">
                   {String(d.number)}
                 </Link>
               </Td>

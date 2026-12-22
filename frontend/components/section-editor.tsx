@@ -48,7 +48,7 @@ export function SectionCard({
   return (
     <section className="mb-6 overflow-hidden rounded-lg border border-stone-200">
       <div className="grid gap-3 border-b border-stone-200 bg-[#f6efe7] p-3 sm:grid-cols-[auto_1fr_1fr_auto] sm:items-end">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-brand-800 text-sm font-bold text-white">{index + 1}</div>
+        <div className="flex size-9 items-center justify-center rounded-lg bg-brand-800 text-sm font-semibold text-white">{index + 1}</div>
         <Field label="Corps de métier">
           <input className={input} placeholder="Menuiserie aluminium, Électricité, Peinture…" value={section.trade} onChange={(e) => onChange({ ...section, trade: e.target.value })} />
         </Field>
@@ -62,9 +62,9 @@ export function SectionCard({
         )}
       </div>
 
-      <div className="overflow-x-auto p-2">
-        <table className="w-full min-w-[640px]">
-          <thead className="border-b border-stone-200">
+      <div className="@container overflow-x-auto p-2">
+        <table className="w-full @max-2xl:block">
+          <thead className="border-b border-stone-200 @max-2xl:hidden">
             <tr>
               <th className={th}>#</th>
               <th className={th}>Désignation</th>
@@ -75,7 +75,7 @@ export function SectionCard({
               <th />
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-100">
+          <tbody className="divide-y divide-stone-100 @max-2xl:block">
             {section.lines.map((l, i) => (
               <LineRow
                 key={i}
@@ -115,7 +115,7 @@ export function SectionCard({
         </Field>
         <div className="text-right text-sm text-stone-500">
           Sous-total {section.trade.trim() || "du bloc"}
-          <div className="text-lg font-bold tabular-nums text-brand-800">{money(sectionTotal(section))}</div>
+          <div className="text-lg font-semibold tabular-nums text-brand-800">{money(sectionTotal(section))}</div>
         </div>
       </div>
     </section>

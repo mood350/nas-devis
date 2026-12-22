@@ -93,7 +93,7 @@ export type Quote = {
   version: number;
   number: string;
   status: "DRAFT" | "ISSUED";
-  company: { name: string; tagline: string; address: string; phone: string; email: string; nif: string; rccm: string; payment: string };
+  company: { name: string; tagline: string; address: string; phone: string; email: string; nif: string; rccm: string; payment: string; website: string };
   clientName: string;
   clientAddress: string | null;
   projectTitle: string;

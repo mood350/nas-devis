@@ -20,19 +20,19 @@ export function Sidebar() {
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   return (
     <aside className="bg-brand-900 text-brand-100 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:flex-col">
-      <div className="flex flex-col items-start gap-1.5 px-5 py-4 lg:py-6">
+      <div className="flex items-center gap-3 px-4 py-3 lg:flex-col lg:items-start lg:gap-1.5 lg:px-5 lg:py-6">
         <div className="rounded-xl bg-white px-3 py-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="NAS-SARRA Immobilier" className="h-9 w-auto" />
         </div>
-        <div className="text-xs font-medium uppercase tracking-wide text-brand-300">Factures proforma BTP</div>
+        <div className="text-xs text-brand-300">Factures proforma BTP</div>
       </div>
-      <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible lg:pb-0">
+      <nav className="grid grid-cols-4 gap-1 px-2 pb-2 md:flex md:flex-wrap md:px-3 md:pb-3 lg:flex-1 lg:flex-col lg:flex-nowrap lg:pb-0">
         {items.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}
-            className={`flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
+            className={`flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-xs font-medium transition-colors md:flex-row md:gap-3 md:whitespace-nowrap md:px-3 md:text-left md:text-sm ${
               active(href) ? "bg-brand-400/20 text-white" : "hover:bg-brand-800 hover:text-white"
             }`}
           >
@@ -42,7 +42,7 @@ export function Sidebar() {
         ))}
       </nav>
       <div className="hidden border-t border-brand-800 p-3 lg:block">
-        <a href="/swagger-ui.html" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-200 transition hover:bg-brand-800 hover:text-white">
+        <a href="/swagger-ui.html" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-200 transition-colors hover:bg-brand-800 hover:text-white">
           <SquareArrowOutUpRight className="size-4.5" />
           Swagger (API)
         </a>
