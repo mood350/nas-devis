@@ -4,6 +4,9 @@ import { Coins, Compass, Copy, FileText, Layers, LayoutDashboard, Package, Perce
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+// l'application de bureau (dossier desktop/) n'a ni prospection ni Swagger
+const desktop = process.env.NEXT_PUBLIC_DESKTOP === "1";
+
 const items = [
   { href: "/", label: "Tableau de bord", icon: LayoutDashboard },
   { href: "/devis", label: "Factures proforma", icon: FileText },
@@ -13,7 +16,7 @@ const items = [
   { href: "/taxes", label: "Taxes", icon: Percent },
   { href: "/modeles", label: "Modèles", icon: Copy },
   { href: "/referentiels", label: "Référentiels", icon: Layers },
-];
+].filter((i) => !desktop || i.href !== "/prospection");
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -41,12 +44,14 @@ export function Sidebar() {
           </Link>
         ))}
       </nav>
-      <div className="hidden border-t border-brand-800 p-3 lg:block">
-        <a href="/swagger-ui.html" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-200 transition-colors hover:bg-brand-800 hover:text-white">
-          <SquareArrowOutUpRight className="size-4.5" />
-          Swagger (API)
-        </a>
-      </div>
+      {!desktop && (
+        <div className="hidden border-t border-brand-800 p-3 lg:block">
+          <a href="/swagger-ui.html" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-200 transition-colors hover:bg-brand-800 hover:text-white">
+            <SquareArrowOutUpRight className="size-4.5" />
+            Swagger (API)
+          </a>
+        </div>
+      )}
     </aside>
   );
 }
