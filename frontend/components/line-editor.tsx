@@ -41,7 +41,7 @@ export async function saveArticles(lines: Line[]): Promise<Line[]> {
       saved.push(l);
       continue;
     }
-    const m = await api<{ id: number }>("/materials/quick", { body: { name: l.designation.trim(), unit: l.unit.trim(), unitPrice: Number(l.unitPrice) } });
+    const m = await api<{ id: number }>("/materials/quick", { body: { materialId: l.materialId, name: l.designation.trim(), unit: l.unit.trim(), unitPrice: Number(l.unitPrice) } });
     saved.push({ ...l, materialId: m.id, suggested: Number(l.unitPrice) });
   }
   return pinPrices(saved);
@@ -91,6 +91,7 @@ export function LineRow({
   site,
   action,
   index,
+  onEnter,
 }: {
   line: Line;
   onPatch: (p: Patch) => void;
@@ -98,6 +99,7 @@ export function LineRow({
   site: string;
   action?: ReactNode;
   index?: number;
+  onEnter?: () => void;
 }) {
   function setDesignation(value: string) {
     const s = suggestions.find((x) => x.name.toLowerCase() === value.trim().toLowerCase());
@@ -108,7 +110,11 @@ export function LineRow({
   const [picking, setPicking] = useState(false);
   const fromCatalogue = line.materialId !== undefined && line.suggested !== undefined && Number(line.unitPrice) === line.suggested;
   return (
-    <tr className="align-top @max-2xl:grid @max-2xl:grid-cols-[1.75rem_1fr_1fr_1fr_2.5rem] @max-2xl:py-2">
+    <tr
+      className="align-top @max-2xl:grid @max-2xl:grid-cols-[1.75rem_1fr_1fr_1fr_3rem] @max-2xl:py-2"
+      // Entree valide la ligne ; pas depuis la fenetre de recherche, qui est rendue dans cette ligne
+      onKeyDown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && !e.target.closest("dialog") && onEnter?.()}
+    >
       {index !== undefined && <td className="px-2 py-2 text-sm text-stone-400">{index + 1}</td>}
       <td className="px-1 py-1.5 @max-2xl:col-start-2 @max-2xl:col-span-3">
         <div className="flex items-center gap-1">
@@ -117,7 +123,7 @@ export function LineRow({
             type="button"
             title="Rechercher un matériau"
             aria-label="Rechercher un matériau"
-            className="shrink-0 rounded-md border border-stone-200 p-1.5 text-stone-500 transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
+            className="shrink-0 rounded-md border border-stone-200 p-1.5 pointer-coarse:p-2.5 text-stone-500 transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
             onClick={() => setPicking(true)}
           >
             <Search className="size-4" />
@@ -128,7 +134,7 @@ export function LineRow({
       </td>
       <td className="w-20 px-1 py-1.5 @max-2xl:col-start-1 @max-2xl:col-span-2 @max-2xl:row-start-2 @max-2xl:w-auto">
         <span aria-hidden className="hidden px-2 text-xs text-stone-500 @max-2xl:block">Quantité</span>
-        <input aria-label="Quantité" className={`${cell} @2xl:min-w-20 text-right`} type="number" step="any" min="0.001" placeholder="Qté" value={line.quantity} onChange={(e) => onPatch({ quantity: e.target.value })} />
+        <input aria-label="Quantité" className={`${cell} @2xl:min-w-20 text-right`} type="number" inputMode="decimal" step="any" min="0.001" placeholder="Qté" value={line.quantity} onChange={(e) => onPatch({ quantity: e.target.value })} />
       </td>
       <td className="w-20 px-1 py-1.5 @max-2xl:col-start-3 @max-2xl:row-start-2 @max-2xl:w-auto">
         <span aria-hidden className="hidden px-2 text-xs text-stone-500 @max-2xl:block">Unité</span>
@@ -136,7 +142,7 @@ export function LineRow({
       </td>
       <td className="w-32 px-1 py-1.5 @max-2xl:col-start-4 @max-2xl:col-span-2 @max-2xl:row-start-2 @max-2xl:w-auto">
         <span aria-hidden className="hidden px-2 text-xs text-stone-500 @max-2xl:block">Prix unitaire</span>
-        <input aria-label="Prix unitaire" className={`${cell} @2xl:min-w-24 text-right`} type="number" step="any" min="0" placeholder="Prix" value={line.unitPrice} onChange={(e) => onPatch({ unitPrice: e.target.value })} />
+        <input aria-label="Prix unitaire" className={`${cell} @2xl:min-w-24 text-right`} type="number" inputMode="decimal" step="any" min="0" placeholder="Prix" value={line.unitPrice} onChange={(e) => onPatch({ unitPrice: e.target.value })} />
       </td>
       <td className="w-32 px-2 py-2 text-right text-sm font-medium tabular-nums text-stone-900 @max-2xl:col-start-2 @max-2xl:col-span-3 @max-2xl:w-auto">{line.unitPrice ? money(lineTotal(line)) : ""}</td>
       <td className="w-12 px-1 py-1.5 text-right @max-2xl:col-start-5 @max-2xl:row-start-1 @max-2xl:w-auto">{action}</td>

@@ -19,7 +19,6 @@ export default function Referentiels() {
         canDelete
         fields={[{ name: "name", label: "Nom", required: true, placeholder: "Gros oeuvre" }]}
         columns={[
-          { key: "id", label: "ID" },
           { key: "name", label: "Nom" },
         ]}
       />
@@ -34,7 +33,6 @@ export default function Referentiels() {
           { name: "address", label: "Adresse" },
         ]}
         columns={[
-          { key: "id", label: "ID" },
           { key: "name", label: "Nom" },
           { key: "phone", label: "Téléphone" },
           { key: "email", label: "E-mail" },
@@ -49,7 +47,6 @@ export default function Referentiels() {
           { name: "name", label: "Nom", required: true, placeholder: "Mètre cube" },
         ]}
         columns={[
-          { key: "id", label: "ID" },
           { key: "code", label: "Code" },
           { key: "name", label: "Nom" },
         ]}
@@ -57,13 +54,13 @@ export default function Referentiels() {
       <Crud
         title="Conversions d'unités"
         path="/unit-conversions"
+        canDelete
         fields={[
-          { name: "fromUnitId", label: "Unité source (ID)", type: "number", required: true },
-          { name: "toUnitId", label: "Unité cible (ID)", type: "number", required: true },
+          { name: "fromUnitId", label: "Unité source", ref: { path: "/units", label: (r) => String(r.code) }, required: true },
+          { name: "toUnitId", label: "Unité cible", ref: { path: "/units", label: (r) => String(r.code) }, required: true },
           { name: "factor", label: "Facteur", type: "number", required: true, hint: "1 unité source = facteur unités cible. Le sens inverse est déduit." },
         ]}
         columns={[
-          { key: "id", label: "ID" },
           { key: "fromUnitId", label: "De", render: (r) => unitCode(r.fromUnitId) },
           { key: "toUnitId", label: "Vers", render: (r) => unitCode(r.toUnitId) },
           { key: "factor", label: "Facteur" },

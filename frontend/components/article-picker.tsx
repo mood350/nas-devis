@@ -43,7 +43,9 @@ export function ArticlePicker({ onPick, onClose }: { onPick: (s: Suggestion) => 
   }));
   const results = [...fromCatalogue, ...common];
   // regroupement par catégorie (ordre alphabétique, articles triés par nom dans chaque groupe)
-  const groups = [...Map.groupBy(results, (r) => r.category)].sort(([a], [b]) => a.localeCompare(b, "fr"));
+  const byCategory = new Map<string, typeof results>();
+  for (const r of results) byCategory.set(r.category, [...(byCategory.get(r.category) ?? []), r]);
+  const groups = [...byCategory].sort(([a], [b]) => a.localeCompare(b, "fr"));
 
   return (
     <dialog

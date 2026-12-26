@@ -25,12 +25,14 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return data as T;
 }
 
+/** Message pour l'utilisateur : sans code HTTP, qui ne lui dit rien. */
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {
+    if (e.status >= 500) return "Le serveur ne répond pas correctement. Réessayez dans un instant.";
     const fields = e.body?.errors ? " — " + Object.entries(e.body.errors).map(([k, v]) => `${k}: ${v}`).join(" ; ") : "";
-    const code = e.body?.code ? ` [${e.body.code}]` : "";
-    return `${e.status}${code} ${e.message}${fields}`;
+    return `${e.message}${fields}`;
   }
+  if (e instanceof TypeError) return "Connexion impossible : vérifiez le réseau, puis réessayez.";
   return e instanceof Error ? e.message : String(e);
 }
 
@@ -45,7 +47,8 @@ export function qs(params: Record<string, string | number | undefined | null>): 
 export const money = (n: number | null | undefined) =>
   n == null ? "" : new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 
-export const fmtDate = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("fr-FR") : "");
+// une date seule (AAAA-MM-JJ) est lue en UTC par le navigateur : a l'ouest de Greenwich elle reculait d'un jour
+export const fmtDate = (s: string | null | undefined) => (s ? new Date(s.length === 10 ? `${s}T00:00:00` : s).toLocaleDateString("fr-FR") : "");
 export const fmtDateTime = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "");
 
 export type Page<T> = { content: T[]; page: number; size: number; totalElements: number; totalPages: number };
@@ -139,5 +142,6 @@ export type Quote = {
     rows: { lineId: number | null; number: string; kind: string; label: string; unit: string | null; quantity: number | null; unitPrice: number | null; total: number | null }[];
   }[];
   recap: { number: number; title: string; total: number }[];
+  recapTotal: number | null;
   history: { from: string | null; to: string; at: string }[];
 };

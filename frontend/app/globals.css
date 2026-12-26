@@ -37,6 +37,11 @@ tbody tr:hover {
   background-color: #eef7fd;
 }
 
+@keyframes toast {
+  0%, 90% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
 ::selection {
   background: #b7dff5;
 }

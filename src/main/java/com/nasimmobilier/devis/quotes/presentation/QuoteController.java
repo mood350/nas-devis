@@ -65,11 +65,11 @@ public class QuoteController {
     }
 
     @PutMapping("/{id}/lines/{lineId}")
-    @Operation(summary = "Modifier la quantite d'une ligne")
+    @Operation(summary = "Modifier la quantite et/ou le prix unitaire d'une ligne")
     @ApiResponse(responseCode = "404", description = "Devis ou ligne introuvable")
-    public QuoteResponse changeQuantity(@PathVariable Long id, @PathVariable Long lineId, @Valid @RequestBody QuantityRequest r,
+    public QuoteResponse changeLine(@PathVariable Long id, @PathVariable Long lineId, @Valid @RequestBody LineChange r,
                                         @Parameter(description = "Version du devis vue par l'utilisateur ; 409 si le brouillon a change depuis") @RequestParam(required = false) Long version) {
-        return service.changeQuantity(id, lineId, r, version);
+        return service.changeLine(id, lineId, r, version);
     }
 
     @DeleteMapping("/{id}/lines/{lineId}")

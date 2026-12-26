@@ -81,6 +81,21 @@ class ProspectionServiceTest {
         verify(repo).deleteOlderThan(any()); // les annonces trop anciennes sont purgées à chaque actualisation
     }
 
+    /** La premiere categorie ne doit pas consommer toute la limite ; ce qu'une categorie n'utilise pas sert aux suivantes. */
+    @Test
+    void everyChosenCategoryGetsAShareOfTheLimit() {
+        Fake two = new Fake() {
+            public Map<String, String> categories() { return Map.of("appartements", "Appartements", "villas", "Villas"); }
+            public List<Card> cards(String category, int pages) { return List.of(card(category + "1", null), card(category + "2", null), card(category + "3", null)); }
+            Detail read(Card c) { return new Detail("Quartier Kégué"); }
+        };
+        var service = new ProspectionService(List.of(two), CENTER, NO_PLACES, repo());
+
+        service.search(new SearchRequest("Kégué", 5.0, List.of("appartements", "villas"), null, true, 4));
+
+        assertEquals(List.of("appartements1", "appartements2", "villas1", "villas2"), two.read);
+    }
+
     /** Une seconde actualisation pendant la premiere est refusee, puis de nouveau possible ensuite. */
     @Test
     void onlyOneRefreshRunsAtATime() {

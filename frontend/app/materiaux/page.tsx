@@ -7,7 +7,7 @@ import { useLoad } from "@/lib/use-load";
 import { CategoryChips } from "@/components/category-chips";
 import { PhotoField } from "@/components/photo-field";
 import { RefSelect } from "@/components/ref-select";
-import { Badge, btn, btnGhost, Card, ErrorBox, Field, FormGrid, input, Ok, Pager, Table, Td, Title, Toolbar } from "@/components/ui";
+import { Badge, btn, btnGhost, Card, Field, FormGrid, input, Messages, Pager, Table, Td, Title, Toolbar } from "@/components/ui";
 
 export default function Materiaux() {
   const [page, setPage] = useState(0);
@@ -89,15 +89,11 @@ export default function Materiaux() {
     run(() => uploadImage(m.id, file), "Photo enregistrée.");
   }
 
-  const toggle = (m: Row) =>
-    run(
-      () =>
-        api(`/materials/${m.id}`, {
-          method: "PUT",
-          body: { reference: m.reference, name: m.name, categoryId: m.categoryId, unitId: m.unitId, characteristics: m.characteristics, active: !m.active },
-        }),
-      m.active ? "Matériau désactivé." : "Matériau activé.",
-    );
+  const toggle = (m: Row) => run(() => save(m, { active: !m.active }), m.active ? "Matériau désactivé." : "Matériau activé.");
+
+  const clearPrice = (m: Row) =>
+    confirm(`Retirer le prix de « ${m.name} » ? Les relevés de prix des fournisseurs seront de nouveau utilisés.`) &&
+    run(() => api(`/materials/${m.id}/price`, { method: "DELETE" }), "Prix retiré.");
 
   return (
     <>
@@ -140,13 +136,14 @@ export default function Materiaux() {
         </FormGrid>
       </Card>
       <Card title="Catalogue">
-        <ErrorBox error={error ?? list.error} />
-        <Ok message={ok} />
+        <Messages error={error ?? list.error} ok={ok} />
         <Toolbar>
           <input className={`${input} max-w-xs`} placeholder="Rechercher (nom, référence)…" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
         </Toolbar>
         <CategoryChips value={categoryId} onChange={(id) => { setCategoryId(id); setPage(0); }} />
-        <Table head={["Photo", "Référence", "Nom", "Catégorie", "Unité", "Prix unitaire", "Statut", ""]}>
+        {/* sur telephone, chaque article devient une fiche : photo, nom, puis prix et actions dessous */}
+        <div className="max-sm:[&_table]:block max-sm:[&_tbody]:block max-sm:[&_thead]:hidden max-sm:[&_tr]:grid max-sm:[&_tr]:grid-cols-[5rem_minmax(0,1fr)_auto] max-sm:[&_input]:min-w-0 max-sm:[&_td]:px-2 max-sm:[&_td:first-child]:row-span-2 max-sm:[&_td:nth-child(2)]:col-span-2 max-sm:[&_td:nth-child(6)]:col-span-2">
+        <Table head={["Photo", "Matériau", "Prix unitaire", "Unité", "Statut", ""]}>
           {list.data?.content.map((m) => (
             <tr key={String(m.id)}>
               <Td>
@@ -156,10 +153,12 @@ export default function Materiaux() {
                   <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => setImage(m, e.target.files?.[0])} />
                 </label>
               </Td>
-              <Td>{String(m.reference)}</Td>
-              <Td>{String(m.name)}</Td>
-              <Td>{String(m.categoryName)}</Td>
-              <Td>{String(m.unitCode)}</Td>
+              <Td>
+                <div className="min-w-32 font-medium text-stone-900">{String(m.name)}</div>
+                <div className="text-xs text-stone-500">
+                  {String(m.reference)} · {String(m.categoryName)}
+                </div>
+              </Td>
               <Td>
                 <input
                   key={`${m.id}-${m.unitPrice}`}
@@ -173,7 +172,13 @@ export default function Materiaux() {
                   onBlur={(e) => setPrice(m, e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                 />
+                {m.unitPrice != null && (
+                  <button type="button" className="mt-1 text-xs text-stone-500 underline hover:text-red-700 pointer-coarse:py-2" onClick={() => clearPrice(m)}>
+                    Retirer le prix
+                  </button>
+                )}
               </Td>
+              <Td>{String(m.unitCode)}</Td>
               <Td>{m.active ? <Badge tone="green">actif</Badge> : <Badge tone="red">inactif</Badge>}</Td>
               <Td>
                 <button className={btnGhost} onClick={() => toggle(m)}>
@@ -183,6 +188,7 @@ export default function Materiaux() {
             </tr>
           ))}
         </Table>
+        </div>
         <Pager page={list.data} onPage={setPage} />
       </Card>
     </>

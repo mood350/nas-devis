@@ -3,9 +3,19 @@
 import { useState, type ReactNode } from "react";
 import { api, errorMessage, qs, type Page, type Row } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
-import { btn, btnDanger, Card, Empty, ErrorBox, Field, FormGrid, input, Ok, Pager, Table, Td } from "./ui";
+import { RefSelect } from "./ref-select";
+import { btn, btnDanger, Card, Empty, Field, FormGrid, input, Messages, Pager, Table, Td } from "./ui";
 
-export type FieldDef = { name: string; label: string; type?: "text" | "number" | "email"; required?: boolean; placeholder?: string; hint?: string };
+export type FieldDef = {
+  name: string;
+  label: string;
+  type?: "text" | "number" | "email";
+  required?: boolean;
+  placeholder?: string;
+  hint?: string;
+  /** Liste deroulante d'une autre ressource (l'identifiant choisi est envoye comme un nombre). */
+  ref?: { path: string; label: (r: Row) => string };
+};
 export type Col = { key: string; label: string; render?: (r: Row) => ReactNode };
 
 /** Liste paginee + recherche + formulaire de creation pour une ressource simple de l'API. */
@@ -48,7 +58,7 @@ export function Crud({
     const body: Record<string, unknown> = {};
     for (const f of fields) {
       const v = form[f.name];
-      if (v !== undefined && v !== "") body[f.name] = f.type === "number" ? Number(v) : v;
+      if (v !== undefined && v !== "") body[f.name] = f.type === "number" || f.ref ? Number(v) : v;
     }
     run(async () => {
       await api(path, { body });
@@ -62,15 +72,19 @@ export function Crud({
       <FormGrid onSubmit={submit}>
         {fields.map((f) => (
           <Field key={f.name} label={f.label + (f.required ? " *" : "")} hint={f.hint}>
-            <input
-              className={input}
-              type={f.type === "number" ? "number" : f.type ?? "text"}
-              step={f.type === "number" ? "any" : undefined}
-              required={f.required}
-              placeholder={f.placeholder}
-              value={form[f.name] ?? ""}
-              onChange={(e) => setForm({ ...form, [f.name]: e.target.value })}
-            />
+            {f.ref ? (
+              <RefSelect path={f.ref.path} label={f.ref.label} value={form[f.name] ?? ""} onChange={(v) => setForm({ ...form, [f.name]: v })} empty="— choisir —" required={f.required} />
+            ) : (
+              <input
+                className={input}
+                type={f.type ?? "text"}
+                step={f.type === "number" ? "any" : undefined}
+                required={f.required}
+                placeholder={f.placeholder}
+                value={form[f.name] ?? ""}
+                onChange={(e) => setForm({ ...form, [f.name]: e.target.value })}
+              />
+            )}
           </Field>
         ))}
         <div className="flex items-end">
@@ -78,8 +92,7 @@ export function Crud({
         </div>
       </FormGrid>
       </div>
-      <ErrorBox error={error ?? list.error} />
-      <Ok message={ok} />
+      <Messages error={error ?? list.error} ok={ok} />
       <input
         className={`${input} mb-2 max-w-xs`}
         placeholder="Rechercher…"

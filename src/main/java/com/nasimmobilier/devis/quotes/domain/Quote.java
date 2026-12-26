@@ -164,8 +164,15 @@ public class Quote {
         recalculate();
     }
 
-    public void changeQuantity(Long lineId, BigDecimal quantity) {
-        line(lineId).changeQuantity(quantity);
+    /** Un prix saisi ici devient « manuel » : /reprice le conserve. */
+    public void changeLine(Long lineId, BigDecimal quantity, BigDecimal unitPrice) {
+        QuoteLine line = line(lineId);
+        if (unitPrice != null && unitPrice.compareTo(line.getUnitPrice()) != 0) {
+            if (line.getKind() != QuoteLine.Kind.ITEM)
+                throw new BusinessRuleException("Un forfait se modifie par son montant (quantite)");
+            line.changePrice(unitPrice, PriceInfo.manual());
+        }
+        if (quantity != null) line.changeQuantity(quantity);
         recalculate();
     }
 

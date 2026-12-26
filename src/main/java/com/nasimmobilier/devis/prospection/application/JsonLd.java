@@ -11,7 +11,7 @@ import java.util.Optional;
 /** Donnees structurees (schema.org, balise JSON-LD) d'une page d'annonce : plus stables que le HTML visible. */
 final class JsonLd {
 
-    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private JsonLd() {}
 
@@ -42,6 +42,7 @@ final class JsonLd {
     }
 
     static BigDecimal number(JsonNode n) {
+        if (n.isNumber()) return new BigDecimal(n.decimalValue().toPlainString()); // en texte, un grand nombre s'ecrit « 4.5E7 »
         String s = text(n).replaceAll("[^0-9.]", "");
         return s.isEmpty() ? null : new BigDecimal(s);
     }

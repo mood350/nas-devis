@@ -37,6 +37,11 @@ public class Material {
     private BigDecimal unitPrice;
     private LocalDate priceUpdatedOn;
 
+    public void clearUnitPrice() {
+        unitPrice = null;
+        priceUpdatedOn = null;
+    }
+
     /** Date de mise a jour inchangee si le prix n'a pas change. */
     public void changeUnitPrice(BigDecimal price) {
         if (price != null && (unitPrice == null || unitPrice.compareTo(price) != 0)) {

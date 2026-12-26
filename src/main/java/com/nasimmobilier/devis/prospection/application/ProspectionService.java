@@ -26,6 +26,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -101,7 +103,7 @@ public class ProspectionService {
                 throw new BusinessRuleException("Une actualisation est déjà en cours : réessayez dans quelques minutes");
             run.total = (int) sources.stream().mapToLong(s -> categories.stream().filter(s.categories()::containsKey).count()).sum();
             try {
-                for (ListingSource s : sources) refresh(s, categories, r.maxNew() != null ? r.maxNew() : 20, run);
+                readAll(categories, r.maxNew() != null ? r.maxNew() : 20, run);
                 repository.deleteOlderThan(LocalDateTime.now().minusDays(FRESH_DAYS)); // apres la lecture : seules les annonces disparues des listes vieillissent
             } finally {
                 progress = null;
@@ -178,6 +180,7 @@ public class ProspectionService {
         return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase().replaceAll("[^a-z0-9]+", " ").trim();
     }
 
+    /** Partage par les sites lus en parallele : ses compteurs ne changent que par ses methodes synchronisees. */
     private static final class Run {
         int scanned, added, done, total;
         final long deadline;
@@ -189,7 +192,7 @@ public class ProspectionService {
         }
 
         /** Delai depasse : on rend ce qui est lu (signale une seule fois) ; la prochaine actualisation reprend la suite. */
-        boolean late() {
+        synchronized boolean late() {
             if (System.currentTimeMillis() < deadline) return false;
             if (!interrupted) { // ajoute meme si la liste des erreurs est pleine
                 interrupted = true;
@@ -198,22 +201,49 @@ public class ProspectionService {
             return true;
         }
 
-        void error(String message) {
+        synchronized void scanned(int n) {
+            scanned += n;
+        }
+
+        synchronized void added() {
+            added++;
+        }
+
+        /** Une categorie d'un site vient d'etre lue (ou abandonnee). */
+        synchronized void done() {
+            done++;
+        }
+
+        synchronized int progressed() {
+            return done;
+        }
+
+        synchronized void error(String message) {
             log.warn("Prospection : {}", message);
             if (errors.size() < 10 && !errors.contains(message)) errors.add(message);
         }
     }
 
+    /** Les sites sont lus en meme temps (chacun a son rythme, voir PoliteHttp) : a la suite, les derniers ne tiendraient pas dans le delai. */
+    private void readAll(List<String> categories, int maxNew, Run run) {
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            CompletableFuture.allOf(sources.stream().map(s -> CompletableFuture.runAsync(() -> refresh(s, categories, maxNew, run), pool))
+                    .toArray(CompletableFuture[]::new)).join();
+        }
+    }
+
     /** Lit les nouvelles annonces d'un site (celles deja connues ne sont jamais relues) ; une panne d'un site n'arrete pas les autres. */
     private void refresh(ListingSource source, List<String> categories, int maxNew, Run run) {
-        int budget = maxNew;
-        for (String category : categories) {
-            if (!source.categories().containsKey(category)) continue;
-            int done = run.done++;
-            if (budget <= 0) continue;
+        List<String> mine = categories.stream().filter(source.categories()::containsKey).toList();
+        int left = maxNew;
+        for (int i = 0; i < mine.size(); i++) {
+            String category = mine.get(i);
+            // chaque categorie a sa part : sinon la premiere prend tout ; ce qu'elle n'utilise pas passe aux suivantes
+            int budget = (int) Math.ceil((double) left / (mine.size() - i));
+            if (i > 0) run.done();
             if (run.late()) return;
             String step = source.name() + " / " + source.categories().get(category);
-            progress = new Progress(step + " : liste des annonces", done, run.total);
+            progress = new Progress(step + " : liste des annonces", run.progressed(), run.total);
             List<Card> cards;
             try {
                 cards = source.cards(category, PAGES_PER_CATEGORY);
@@ -221,13 +251,14 @@ public class ProspectionService {
                 run.error(source.name() + " / " + category + " : " + e.getMessage());
                 continue;
             }
-            run.scanned += cards.size();
+            run.scanned(cards.size());
             Set<String> known = Set.copyOf(repository.existingUrls(cards.stream().map(Card::url).toList()));
             if (!known.isEmpty()) repository.markSeen(known, LocalDateTime.now());
             for (Card card : cards) {
                 if (known.contains(card.url())) continue;
                 if (budget-- <= 0 || run.late()) break;
-                progress = new Progress(step + " : lecture de la nouvelle annonce " + (maxNew - budget), done, run.total);
+                left--;
+                progress = new Progress(step + " : lecture de la nouvelle annonce " + (maxNew - left), run.progressed(), run.total);
                 try {
                     Detail d = source.detail(card).orElse(new Detail(""));
                     if (d.description().isBlank()) { // page incomplete : non gardee, relue a la prochaine actualisation
@@ -235,7 +266,7 @@ public class ProspectionService {
                         continue;
                     }
                     repository.save(listing(source, card, d));
-                    run.added++;
+                    run.added();
                 } catch (org.springframework.dao.DataIntegrityViolationException e) {
                     // meme annonce enregistree en parallele par une autre prospection : rien a faire
                 } catch (IOException | RuntimeException e) { // un prix ou une adresse inattendus dans UNE annonce : on la saute, pas toute la lecture
@@ -243,6 +274,7 @@ public class ProspectionService {
                 }
             }
         }
+        if (!mine.isEmpty()) run.done();
     }
 
     private static ProspectListing listing(ListingSource source, Card card, Detail d) {

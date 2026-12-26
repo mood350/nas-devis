@@ -132,7 +132,7 @@ Les prix `ADMINISTRATIVE_REFERENCE` (barèmes officiels) sont gardés à part et
 **Aucun taux n'existe par défaut.** Pour taxer : créer un taux (`POST /api/tax-rates`), le **valider** (`POST /api/tax-rates/{code}/validate`), puis l'indiquer par son code (`taxCode` sur une ligne ou sur tout le devis, `transportTaxCode` pour le transport).
 
 ### Vie d'un devis
-- **Brouillon (`DRAFT`)** : on modifie l'en-tête, les lignes et les quantités. Les prix restent figés jusqu'à `POST /quotes/{id}/reprice`, qui recalcule les prix du catalogue (les prix saisis à la main sont conservés). Changer le chantier refait ce calcul, sauf pour les prix saisis sur l'article (ils ne dépendent pas de la ville), **seulement si la localité change vraiment** : « Lomé », « LOME » et « lomé » sont la même ville (casse, accents et espaces ignorés ; des alias peuvent être déclarés avec `app.pricing.locality-aliases`). Si un seul matériau n'a pas de prix fiable dans la nouvelle ville, tout est refusé (`422`, tous les matériaux concernés sont listés) et le devis reste inchangé.
+- **Brouillon (`DRAFT`)** : on modifie l'en-tête, les lignes, les quantités et les prix unitaires (un prix modifié à la main est conservé par `/reprice`). Les prix restent figés jusqu'à `POST /quotes/{id}/reprice`, qui recalcule les prix du catalogue (les prix saisis à la main sont conservés). Changer le chantier refait ce calcul, sauf pour les prix saisis sur l'article (ils ne dépendent pas de la ville), **seulement si la localité change vraiment** : « Lomé », « LOME » et « lomé » sont la même ville (casse, accents et espaces ignorés ; des alias peuvent être déclarés avec `app.pricing.locality-aliases`). Si un seul matériau n'a pas de prix fiable dans la nouvelle ville, tout est refusé (`422`, tous les matériaux concernés sont listés) et le devis reste inchangé.
 - **Émission et fraîcheur des prix** : un brouillon dont un prix catalogue est plus ancien que `app.pricing.max-observation-age-days` (90 jours) est refusé à l'émission (`422`, code `QUOTE_PRICES_STALE`, avec les lignes et dates concernées). Rien n'est modifié automatiquement : appelez `POST /quotes/{id}/reprice`, relisez les nouveaux montants, puis émettez. Les prix saisis à la main ne sont contrôlés que si `app.quote.manual-price-max-age-days` est supérieur à 0 (0 par défaut).
 - **Émis (`ISSUED`)** : le devis reste **modifiable** (en-tête, lignes, quantités, `/reprice`). Le catalogue et les prix qui évoluent ne le modifient jamais tout seuls : le prix, les taxes et l'identité de l'entreprise sont copiés dans le devis.
 - **Suppression** : `DELETE /api/quotes/{id}` fonctionne pour un brouillon comme pour un devis émis. C'est une **suppression douce** : la ligne reste en base (`deleted_at`), masquée de toutes les listes et lectures (404).
@@ -151,8 +151,8 @@ Tout est sous `/api`. Les listes sont paginées : `page`, `size` (1 à 100), `so
 | Ressource | Endpoints |
 |---|---|
 | Catégories, fournisseurs, unités | `GET/POST /categories`, `/suppliers`, `/units` · `PUT/DELETE /{id}` |
-| Conversions d'unités | `GET/POST /unit-conversions` |
-| Matériaux | `GET/POST /materials` · `GET/PUT /materials/{id}` |
+| Conversions d'unités | `GET/POST /unit-conversions` · `DELETE /unit-conversions/{id}` |
+| Matériaux | `GET/POST /materials` · `GET/PUT /materials/{id}` · `DELETE /materials/{id}/price` (retirer le prix saisi) |
 | Relevés de prix | `GET/POST /price-observations` · `POST /price-observations/{id}/validate` ou `/reject` |
 | Prix d'un matériau | `GET /materials/{id}/price-resolution?locality=Lomé` (prix choisi et explication) · `GET /materials/{id}/prices` (historique) |
 | Taxes | `GET/POST /tax-rates` · `POST /tax-rates/{code}/validate` |
@@ -162,18 +162,31 @@ Tout est sous `/api`. Les listes sont paginées : `page`, `size` (1 à 100), `so
 
 ---
 
+## Sauvegarder les factures proforma
+
+Avec Docker Compose, **tout** est dans le volume `pgdata` : un disque en panne ou `docker compose down -v` efface tout. Planifiez cette commande (Planificateur de tâches, `cron`) et copiez le fichier **sur une autre machine** :
+
+```bash
+docker compose exec -T db pg_dump -U nasim nasimmobilier > sauvegarde.sql
+```
+
+Restaurer dans une base vide : `docker compose exec -T db psql -U nasim -d nasimmobilier < sauvegarde.sql`.
+
+---
+
 ## Envoi par e-mail (facultatif)
 
 Une facture proforma **émise** peut être envoyée au client depuis l'écran (bouton « Envoyer au client ») ou par `POST /api/quotes/{id}/email` (`to`, `formats` : `pdf` par défaut, `docx`, `xlsx`). L'objet et le message sont fixes et les envois limités à 30 par heure : l'API n'a pas d'authentification. C'est **totalement optionnel** : sans serveur SMTP configuré, le bouton n'apparaît pas et l'application fonctionne comme avant. Pour l'activer, définissez dans `.env` : `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` (voir `.env.example`) et `MAIL_FROM` (expéditeur).
 
 ## Prospection (annonces autour d'une localité)
 
-La page **Prospection** rassemble les annonces de maisons, appartements, chambres… des sites branchés (aujourd'hui **CoinAfrique Togo**, **Togo Immobilier**, **Loger Togo** et **immooz Togo**), autour d'une localité et d'un périmètre en km.
+La page **Prospection** rassemble les annonces de maisons, appartements, chambres… des sites branchés (**CoinAfrique Togo**, **Togo Immobilier**, **Loger Togo**, **immooz Togo**, **Wiinia**, **Habitat-Afrik**, **Imonga**, **LandLw**, **Afribaba**, **Dorilus**, **Icielabas**, **Residanzia**, **Immo Aneho** et **Phillison**), autour d'une localité et d'un périmètre en km.
 - `POST /api/prospection/search` : `locality`, `radiusKm`, `categories`, `offer` (`LOCATION` / `VENTE`), `refresh` (relit les sites avant de répondre : lent, quelques dizaines de secondes).
 - `GET /api/prospection/progress` : étape de l'actualisation en cours (`step`, `done`, `total`), réponse vide hors lecture des sites.
 - Le centre vient d'OpenStreetMap (Nominatim) ; les quartiers voisins aussi (Overpass). Seul **Loger Togo** donne la **position exacte** des annonces ; les autres ne donnent que la **ville** : le quartier est lu dans le **texte** de l'annonce (ou son champ « quartier »), donc le périmètre est approximatif. Les annonces qui ne citent aucun quartier du périmètre sont comptées (`unlocated`), pas affichées. Une annonce disparue des listes depuis plus de 30 jours n'est plus proposée (elle est sans doute déjà louée).
 - Politesse : seules les pages autorisées par le `robots.txt` du site sont lues, avec une requête à la fois et une pause entre elles. Seuls le lien, le titre, le prix, une vignette et le début du texte sont gardés.
-- Ajouter un site = une classe qui implémente `ListingSource` (voir `CoinAfriqueSource`).
+- **Residanzia** et **Phillison** publient surtout des annonces anciennes (2024-2025) : vérifiez la disponibilité, ou éteignez le site avec `app.prospection.<nom>=false` (`residanzia`, `phillison`…).
+- Ajouter un site = une entrée dans `ListingSites` s'il suffit de suivre ses liens d'annonces ; sinon une classe qui implémente `ListingSource` (voir `CoinAfriqueSource`).
 
 ## Configuration
 

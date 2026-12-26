@@ -76,6 +76,12 @@ final class QuoteLayout {
         return recap;
     }
 
+    /** Un second « TOTAL » different du total general ferait douter du montant a payer : on ne l'imprime alors pas. */
+    static BigDecimal recapTotal(List<RecapLine> recap, BigDecimal grandTotal) {
+        BigDecimal sum = recap.stream().map(RecapLine::total).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return !recap.isEmpty() && sum.compareTo(grandTotal) == 0 ? sum : null;
+    }
+
     private static RowResponse row(Long lineId, String number, String kind, String label, String unit, BigDecimal quantity, BigDecimal unitPrice, BigDecimal total) {
         return new RowResponse(lineId, number, kind, label, unit, quantity, unitPrice, total);
     }

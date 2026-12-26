@@ -10,6 +10,9 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** Lecture HTTP « polie » pour les sites tiers : agent identifie, delai entre deux requetes, delais maximums. */
 @Component
@@ -37,7 +40,17 @@ public class PoliteHttp {
             if (wait > 0) Thread.sleep(wait);
             HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(timeoutSeconds))
                     .header("User-Agent", "NasSarraProspection/1.0").header("Accept", "*/*").header("Accept-Language", "fr").GET().build();
-            HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString());
+            // le delai de la requete s'arrete aux en-tetes : get(...) borne aussi la lecture du corps
+            var call = client.sendAsync(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> res;
+            try {
+                res = call.get(timeoutSeconds, TimeUnit.SECONDS);
+            } catch (TimeoutException e) {
+                call.cancel(true);
+                throw new IOException("Delai depasse pour " + url, e);
+            } catch (ExecutionException e) {
+                throw new IOException("Lecture impossible : " + url, e.getCause());
+            }
             last[0] = System.currentTimeMillis();
             if (res.statusCode() != 200) throw new IOException("HTTP " + res.statusCode() + " pour " + url);
             return res.body();

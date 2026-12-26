@@ -29,12 +29,12 @@ Astuce : démarrez le backend avec `SPRING_PROFILES_ACTIVE=demo` pour avoir un c
 | `/materiaux` | catalogue (facultatif) : création, activation, bouton **« Ajouter les articles courants »** (sable, ciment, gravier, fer, parpaing… sans aucun prix) |
 | `/prix` | **résolution d'un prix** (médiane, confiance, relevés exclus et pourquoi), saisie et validation des relevés |
 | `/taxes` | création et validation des taux |
-| `/devis`, `/devis/nouveau`, `/devis/[id]` | liste ; **éditeur en forme de document** (client, chantier, lignes désignation / quantité / unité / prix, total en direct, boutons « + Sable », « + Ciment »…) ; détail : quantités modifiables en ligne, ajout de ligne, recalcul des prix, émission, PDF / Word |
+| `/devis`, `/devis/nouveau`, `/devis/[id]` | liste ; **éditeur en forme de document** (client, chantier, lignes désignation / quantité / unité / prix, total en direct, boutons « + Sable », « + Ciment »…) ; détail : quantités et prix unitaires modifiables en ligne, ajout de ligne, recalcul des prix, émission, PDF / Word |
 | `/modeles` | modèles de devis et création d'un devis depuis un modèle |
 
 Un devis peut être fait **sans catalogue** : les articles courants sont proposés en suggestion et le prix est saisi à la main. Un article du catalogue reprend son unité et, quand des relevés de prix validés existent pour la ville du chantier, son prix.
 
-Sur le détail d'un devis, la case **« contrôle de version »** envoie `?version=` avec chaque modification : ouvrez le même brouillon dans deux onglets, modifiez-le dans l'un, puis dans l'autre : vous obtenez `409`.
+Quitter `/devis/nouveau` enregistre un **brouillon** dès que la facture est complète ; sinon la saisie est gardée dans le navigateur (rien n'est envoyé au serveur). Sur le détail, les modifications partent l'une après l'autre avec `?version=` : si un autre onglet ou appareil a modifié la facture entre-temps, elle est rechargée et un message demande de recommencer.
 
 ## Structure
 
