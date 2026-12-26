@@ -36,6 +36,10 @@ cd frontend && npm install && npm run dev    # http://localhost:3000, le backend
 
 Détails : [`frontend/README.md`](frontend/README.md).
 
+### Application de bureau (Windows)
+
+Le cœur devis existe aussi en un seul `.exe`, sans Java ni PostgreSQL : voir [`desktop/README.md`](desktop/README.md).
+
 ---
 
 ## Votre premier devis

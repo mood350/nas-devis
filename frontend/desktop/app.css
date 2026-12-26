@@ -1,0 +1,8 @@
+@import "../app/globals.css";
+@source "../app";
+@source "../components";
+
+/* Police du systeme : rien a telecharger ni a embarquer. */
+:root {
+  --font-inter: "Segoe UI";
+}
